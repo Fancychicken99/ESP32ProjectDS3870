@@ -47,6 +47,19 @@ choosing the next feature; if no objective is given, ask what to work on next.
   10/11 and Android 12+. Do not introduce a framework migration or dependency
   upgrade merely to implement a small feature.
 
+## Preferred RSVP software stack
+
+These are preferences for the RSVP product. Existing LED demo build and
+validation instructions below apply to the verified firmware and Java app.
+Confirm course requirements before selecting hosting or accounts.
+
+- **Embedded firmware.** Use Arduino C++ and Arduino CLI with Arduino-ESP32 core 3.3.13. Keep playback and sync separate from input, display, and storage. Prefer LittleFS for books and queued records and Preferences for small settings. Select a compatible partition layout before adopting LittleFS.
+- **Mobile companion.** Use Flutter and Dart for the new app, flutter_reactive_ble for BLE, sqflite for local data and pending sync, and flutter_local_notifications for optional reminders. Validate Android 10 first and test iOS separately when Mac and Xcode access is available. Keep the verified Java BLE app as a reference.
+- **Web dashboard.** Use React, TypeScript, and Vite, with Recharts for charts. Prefer GitHub Pages for the frontend if course requirements allow.
+- **Shared backend.** Use Supabase Postgres and Auth with SQL migrations and Row Level Security, subject to course requirements. Limit private records to their owners and expose only opted-in leaderboard data.
+- **Wireless transfer and sync.** Test chunked BLE with a representative plain-text book before committing to the transport. Verify byte count and checksum before saving. The reader assigns stable record IDs, the phone saves records locally before acknowledging them, and Postgres enforces uniqueness on retries.
+- **Rewards and repository.** Keep one versioned reward catalog and rule set. Prefer evaluating rewards on the phone for an offline recap and syncing earned reward IDs for the web to display. Keep firmware, mobile, web, and database migrations in the same repository.
+
 ## Build and validation
 
 Check tool availability in the current environment. Prior Windows tools were
@@ -90,7 +103,8 @@ gradle -p android assembleDebug
 
 ## Scope and documentation
 
-Make focused changes using the existing Arduino C++ and native Java structure.
+Make focused changes. Keep the existing Arduino C++ and native Java structure
+when working on the LED demo.
 Keep the standalone LED diagnostic useful for isolating hardware issues. Update
 the README when setup steps, board settings, protocol, or user-visible behavior
 change. At handoff, state what changed, checks actually run, and any remaining
