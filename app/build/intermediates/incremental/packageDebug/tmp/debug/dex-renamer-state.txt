@@ -1,0 +1,7 @@
+#Tue Dec 01 13:55:12 CST 2026
+base.1=\\\\labdrive.tntech.edu\\labdrive\\crbeck42\\Documents\\GitHub\\ESP32ProjectDS3870\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\2\\classes.dex
+path.1=2/classes.dex
+base.0=\\\\labdrive.tntech.edu\\labdrive\\crbeck42\\Documents\\GitHub\\ESP32ProjectDS3870\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\0\\classes.dex
+renamed.1=classes2.dex
+renamed.0=classes.dex
+path.0=0/classes.dex

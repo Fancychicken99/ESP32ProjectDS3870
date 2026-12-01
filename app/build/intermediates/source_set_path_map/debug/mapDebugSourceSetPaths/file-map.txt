@@ -1,0 +1,7 @@
+edu.tntech.ds3870.rsvpreaders.app-pngs-0 \\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\build\generated\res\pngs\debug
+edu.tntech.ds3870.rsvpreaders.app-resValues-1 \\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\build\generated\res\resValues\debug
+edu.tntech.ds3870.rsvpreaders.app-packageDebugResources-2 \\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
+edu.tntech.ds3870.rsvpreaders.app-packageDebugResources-3 \\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
+edu.tntech.ds3870.rsvpreaders.app-debug-4 \\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\build\intermediates\merged_res\debug\mergeDebugResources
+edu.tntech.ds3870.rsvpreaders.app-debug-5 \\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\debug\res
+edu.tntech.ds3870.rsvpreaders.app-main-6 \\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\res

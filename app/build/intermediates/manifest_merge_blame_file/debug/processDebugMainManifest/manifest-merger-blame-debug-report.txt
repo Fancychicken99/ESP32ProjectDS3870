@@ -1,0 +1,72 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="edu.tntech.ds3870.rsvpreaders"
+4    android:versionCode="1"
+5    android:versionName="1.0" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="26"
+9        android:targetSdkVersion="35" />
+10
+11    <uses-feature
+11-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:2:2-87
+12        android:name="android.hardware.bluetooth_le"
+12-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:2:16-60
+13        android:required="false" />
+13-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:2:61-85
+14
+15    <uses-permission
+15-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:3:2-91
+16        android:name="android.permission.BLUETOOTH"
+16-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:3:19-62
+17        android:maxSdkVersion="30" />
+17-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:3:63-89
+18    <uses-permission
+18-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:4:2-97
+19        android:name="android.permission.BLUETOOTH_ADMIN"
+19-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:4:19-68
+20        android:maxSdkVersion="30" />
+20-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:4:69-95
+21    <uses-permission
+21-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:5:2-102
+22        android:name="android.permission.ACCESS_FINE_LOCATION"
+22-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:5:19-73
+23        android:maxSdkVersion="30" />
+23-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:5:74-100
+24    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+24-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:6:2-69
+24-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:6:19-67
+25    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+25-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:7:2-72
+25-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:7:19-70
+26
+27    <application
+27-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:8:2-10:16
+28        android:allowBackup="true"
+28-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:8:15-41
+29        android:debuggable="true"
+30        android:extractNativeLibs="false"
+31        android:label="RSVP Reader"
+31-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:8:42-69
+32        android:theme="@android:style/Theme.Material.Light.NoActionBar" >
+32-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:8:70-133
+33        <activity
+33-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:9:3-218
+34            android:name="edu.tntech.ds3870.rsvpreaders.MainActivity"
+34-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:9:13-41
+35            android:exported="true" >
+35-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:9:42-65
+36            <intent-filter>
+36-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:9:66-207
+37                <action android:name="android.intent.action.MAIN" />
+37-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:9:81-132
+37-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:9:89-130
+38
+39                <category android:name="android.intent.category.LAUNCHER" />
+39-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:9:132-191
+39-->\\labdrive.tntech.edu\labdrive\crbeck42\Documents\GitHub\ESP32ProjectDS3870\app\src\main\AndroidManifest.xml:9:142-189
+40            </intent-filter>
+41        </activity>
+42    </application>
+43
+44</manifest>
