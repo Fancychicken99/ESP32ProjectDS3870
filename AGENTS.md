@@ -75,6 +75,21 @@ Confirm course requirements before selecting hosting or accounts.
 - **Wireless transfer and sync.** Test chunked BLE with a representative plain-text book before committing to the transport. Verify byte count and checksum before saving. The reader assigns stable record IDs, the phone saves records locally before acknowledging them, and Postgres enforces uniqueness on retries.
 - **Rewards and repository.** Keep one versioned reward catalog and rule set. Prefer evaluating rewards on the phone for an offline recap and syncing earned reward IDs for the web to display. Keep firmware, mobile, web, and database migrations in the same repository.
 
+## RSVP storage and handoff direction
+
+- Keep the companion, its bookshelf, and its reading corner in the phone app.
+  Keep companion artwork, outfits, and dialogue off the ESP32 to save space.
+- Keep device storage focused on reading and handoff. Budget separately for
+  book files, resume settings, and queued progress. Measure the available
+  filesystem space under the actual partition layout before choosing limits.
+  The demo's 128 KiB upload limit is a PSRAM limit, not a flash storage budget.
+- Explore a bounded progress meter presented as an XP bar. When full, earning
+  more companion levels waits for a successful handoff to the phone. The
+  purpose is to encourage regular syncs and keep handoff payloads small.
+- Before implementing the cap, decide what reading activity still gets recorded
+  when the meter is full, how it refills, and how failed handoffs and retries
+  preserve pending progress without granting duplicate rewards.
+
 ## Build and validation
 
 Check tool availability in the current environment. Prior Windows tools were
