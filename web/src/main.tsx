@@ -119,6 +119,7 @@ function Dashboard({ route }: { route: string }) {
           <a href="#library" aria-current={route === "#library" ? "page" : undefined}>Library</a>
           <a href="#wardrobe" aria-current={route === "#wardrobe" ? "page" : undefined}>Wardrobe</a>
           <a href="#rankings" aria-current={route === "#rankings" ? "page" : undefined}>Rankings</a>
+          <a href="#account">Account &amp; sync</a>
         </nav>
       </header>
       <div className={overview ? "dashboard" : "dashboard dashboard-section"}>
@@ -269,7 +270,10 @@ function Landing() {
     <main className="landing-page">
       <header className="masthead">
         <h1>RSVP Reader</h1>
-        <nav aria-label="Main navigation"><a href="#dashboard">Dashboard</a></nav>
+        <nav aria-label="Main navigation">
+          <a href="#dashboard">Dashboard</a>
+          <a href="#account">Account &amp; sync</a>
+        </nav>
       </header>
       <div className="landing">
         <section className="intro" aria-labelledby="intro-title">
@@ -314,6 +318,34 @@ function Landing() {
   );
 }
 
+function Account() {
+  return (
+    <main>
+      <header className="masthead">
+        <h1>RSVP Reader</h1>
+        <nav aria-label="Main navigation">
+          <a href="#">Home</a>
+          <a href="#dashboard">Dashboard</a>
+          <a href="#account" aria-current="page">Account &amp; sync</a>
+        </nav>
+      </header>
+      <section className="panel account-panel" aria-labelledby="account-title">
+        <h2 id="account-title">Account &amp; sync</h2>
+        <div className="account-content">
+          <h3>Sign-in is coming soon</h3>
+          <p>Personal accounts and Android sync are in development. You can explore the sample dashboard in the meantime.</p>
+          <ol>
+            <li>Sign in to the website and Android app with the same account.</li>
+            <li>Sync your reading sessions from the Android app.</li>
+            <li>Open your dashboard to see your reading progress.</li>
+          </ol>
+          <a className="start-link" href="#dashboard">Explore the demo dashboard</a>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 function App() {
   const [route, setRoute] = useState(window.location.hash);
   const [showOpening, setShowOpening] = useState(() =>
@@ -330,13 +362,14 @@ function App() {
     window.scrollTo(0, 0);
   }, [route]);
 
-  if (showOpening && !dashboardOpen) {
+  if (showOpening && !dashboardOpen && route !== "#account") {
     return <Opening onFinish={() => setShowOpening(false)} />;
   }
 
   return (
     <>
-      {!dashboardOpen && <Landing />}
+      {route === "#account" && <Account />}
+      {!dashboardOpen && route !== "#account" && <Landing />}
       <div hidden={!dashboardOpen}><Dashboard route={route} /></div>
     </>
   );
