@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = 'DS3870Led'
 include ':app'
+include ':rsvp'

@@ -13,7 +13,10 @@ choosing the next feature; if no objective is given, ask what to work on next.
 
 - `firmware/LedCheck/`: standalone diagnostic that alternates dim red and off.
 - `firmware/BleLed/`: Arduino firmware advertising as `DS3870 LED`.
-- `android/`: native Java Android app with connection and LED controls.
+- `android/app/`: native Java Android LED demo.
+- `firmware/RsvpDemo/` and `android/rsvp/`: matched RSVP reader firmware
+  and native Java demo app. The user verified BLE connection, file upload,
+  and on-screen playback before the palette and orientation adjustments.
 - `README.md`: setup, build, upload, and physical verification instructions.
 
 ## Working with the user
@@ -39,13 +42,25 @@ choosing the next feature; if no objective is given, ask what to work on next.
   implement the NeoPixel protocol. Keep the default red brightness dim (16).
 - Service UUID: `ac4a9f3c-6c4a-4f33-aaae-b650f17d6390`.
 - LED characteristic UUID: `ac4a9f3c-6c4a-4f33-aaae-b650f17d6391`.
-- State is one raw byte: `0x00` off, `0x01` dim red. The characteristic supports
-  reads and writes with response. These are bytes, not ASCII strings.
+- LED state is one raw byte. `0x00` is off, `0x01` red, `0x02` green, and
+  `0x03` blue. The characteristic supports reads and writes with response.
 - Keep firmware and Android definitions consistent. Update both sides and the
   README together for an intentional protocol change.
 - Preserve Android 10 (API 29) support and permission handling for both Android
   10/11 and Android 12+. Do not introduce a framework migration or dependency
   upgrade merely to implement a small feature.
+
+## RSVP demo contract
+
+- The reader advertises as `DS3870 Reader`. Keep its file transfer protocol in
+  `README.md`, `RsvpDemo.ino`, and `BookUpload.java` in sync. The demo verifies
+  length and checksum before automatically playing the uploaded file.
+- The demo accepts short ASCII text up to 128 KiB and keeps it in PSRAM.
+  Resetting or unplugging the reader clears the uploaded book. The joystick
+  can stay disconnected for this demo.
+- `firmware/RsvpDemo/DisplayPins.h` records the confirmed ST7789 wiring and
+  panel settings. Keep the white-on-black palette, dim gray context, and
+  phone-selected focus letter when changing the renderer.
 
 ## Preferred RSVP software stack
 
@@ -81,6 +96,13 @@ root:
 ```sh
 gradle -p android assembleDebug
 ```
+
+For RSVP firmware, install the Adafruit ST7735 and ST7789 Library as shown in
+the README and compile `firmware/RsvpDemo` with the same board options. For
+the matching APK, run `gradle -p android :rsvp:assembleDebug`. After a relevant
+change, reconnect, upload a short story, and confirm that playback starts and
+the focus letter matches the phone swatch. Check the display orientation on
+the board after a rotation change.
 
 - Compile affected firmware sketches after firmware edits; build the APK after
   Android edits. For documentation-only changes, review the diff and run

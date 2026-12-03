@@ -1,0 +1,16 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'edu.tntech.ds3870.rsvpreaders'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'edu.tntech.ds3870.rsvpreaders.demo'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+}

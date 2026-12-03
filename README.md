@@ -7,6 +7,52 @@ board's onboard RGB LED. The project uses Bluetooth Low Energy (BLE).
 The first milestone was verified on a BLU G50 Plus running Android 10.
 The custom app connected to the ESP32 over BLE and toggled the onboard RGB LED.
 
+## RSVP file upload demo
+
+The demo pairs the `firmware/RsvpDemo` sketch with the **RSVP Reader Demo**
+app in `android/rsvp`. The app builds on the RSVP companion UI from GitHub
+`main` at `442b404`. Its separate app ID lets it install alongside the
+existing companion and LED apps.
+
+Build the Android APK with `gradle -p android :rsvp:assembleDebug`. The
+output is `android/rsvp/build/outputs/apk/debug/rsvp-debug.apk`. Compile the
+reader with the ESP32-S3 settings below, substituting
+`.\firmware\RsvpDemo` for `.\firmware\LedCheck`.
+
+The display renderer uses Adafruit ST7789 and Adafruit GFX. Install them with
+`arduino-cli lib install "Adafruit ST7735 and ST7789 Library"`.
+`firmware/RsvpDemo/DisplayPins.h` configures the 2.4-inch 240 × 320 ST7789
+panel in landscape. The display GND goes to ESP32 GND. VCC and BL both go to
+3V3. SCL goes to GPIO 12, SDA goes to GPIO 11, RESET goes to GPIO 14, DC goes
+to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
+115200 baud.
+
+1. Upload the sketch and reset the board if it stays in download mode.
+2. On the phone, open **RSVP Reader Demo**, turn on Bluetooth, and allow the
+   requested permissions. On Android 10 or 11, turn on Location for scanning.
+3. Tap **Find nearby readers** and connect to **DS3870 Reader**.
+4. Choose a short ASCII `.txt` file and set the pace and focus color. Tap
+   **Upload to reader**. A verified upload starts playback automatically.
+5. Check for white current-word text on a black background, one letter in the
+   color shown by the selected phone swatch, and dim gray context on either
+   side where space permits. Upload again to replay.
+
+This demo holds the current file in PSRAM. The 128 KiB limit, ASCII display,
+and automatic playback are demo constraints. Playback and the book reset when
+power is removed. The joystick can remain disconnected.
+
+### Demo BLE upload protocol
+
+Service `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a0` exposes characteristic
+`ac4a9f3c-6c4a-4f33-aaae-b650f17d63a1` for reads and writes with response.
+Each write begins with an opcode. Send `01` followed by the length as a
+little-endian uint32, FNV-1a checksum as a little-endian uint32, pace as a
+little-endian uint16, and red, green, blue bytes. Send one or more `02`
+packets with 1–19 file bytes each. Finish with `03`, then read the
+characteristic. A single byte `03` confirms acceptance. `04` means the
+reader rejected the transfer. An incomplete transfer leaves the playing book
+available.
+
 ## Check the onboard LED
 
 `firmware/LedCheck` is a standalone Arduino sketch. It uses the Arduino-ESP32
