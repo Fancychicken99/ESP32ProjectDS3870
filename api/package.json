@@ -6,6 +6,7 @@
     "dev": "node --env-file=.env server.js"
   },
   "dependencies": {
+    "jose": "^6.2.19",
     "mariadb": "^3.5.5"
   }
 }

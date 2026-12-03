@@ -1,6 +1,6 @@
 # Local reading sync API
 
-Use this endpoint with the local MariaDB development database. The server binds to loopback and uses a development token mapped to one reader. Website and Android sign-in are future work.
+Use this endpoint with the local MariaDB development database. The server binds to loopback. The local demo uses a development token mapped to one reader.
 
 ## Set up MariaDB
 
@@ -52,3 +52,14 @@ FROM reading_sessions WHERE reader_id = @reader;
 SELECT COUNT(DISTINCT book_id) AS finished_books
 FROM reading_completions WHERE reader_id = @reader;
 ```
+
+## Connect shared sign-in
+
+The website and Android app need to obtain tokens from the same identity provider for the same API audience. The API verifies RS256 JWTs against the provider's public signing keys and maps the verified issuer and subject to a MariaDB reader ID. Both reading submissions and totals use that ID.
+
+1. Apply `database/migrations/002_reader_identities.sql` after the first migration.
+2. Set `AUTH_MODE=oidc`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, and `OIDC_JWKS_URL` in the API environment using the selected provider's values. Set `NODE_ENV=production` on the deployed API so it rejects development auth.
+3. To onboard a test account, create a row in `readers` if needed and have a database administrator insert its verified issuer, subject, and internal reader ID into `reader_identities`. Reuse the same mapping on both clients. The API returns 403 for a valid account that has no mapping.
+4. Send the token as `Authorization: Bearer <token>`. Use `GET /api/v1/reading-totals` to check each account's totals.
+
+The current browser preview uses the local development token through Vite. The website sign-in screen and Android sign-in still need to be wired to the chosen provider.
