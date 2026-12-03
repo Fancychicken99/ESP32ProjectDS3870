@@ -1,11 +1,10 @@
-import { timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import mariadb from "mariadb";
+import { createReaderResolver } from "./identity.js";
 
-const { DB_USER, DB_PASSWORD, DEV_TOKEN, DEV_READER_ID } = process.env;
-if (!DB_USER || !DB_PASSWORD || !DEV_TOKEN || DEV_TOKEN.length < 32 ||
-    !/^[1-9][0-9]*$/.test(DEV_READER_ID ?? "")) {
-  throw new Error("Set DB_USER, DB_PASSWORD, DEV_TOKEN (at least 32 characters), and DEV_READER_ID in api/.env.");
+const { DB_USER, DB_PASSWORD } = process.env;
+if (!DB_USER || !DB_PASSWORD) {
+  throw new Error("Set DB_USER and DB_PASSWORD in api/.env.");
 }
 
 const pool = mariadb.createPool({
@@ -16,7 +15,7 @@ const pool = mariadb.createPool({
   password: DB_PASSWORD,
   connectionLimit: 3,
 });
-const authorization = Buffer.from(`Bearer ${DEV_TOKEN}`);
+const resolveReader = createReaderResolver(pool);
 const recordId = /^[A-Za-z0-9_-]{1,128}$/;
 const uint = (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 
@@ -37,7 +36,7 @@ function timestamp(value) {
   return normalized;
 }
 
-function validate(batch) {
+function validate(batch, readerId) {
   const { book, session, completion } = batch ?? {};
   const start = timestamp(session?.startedAt);
   const end = timestamp(session?.endedAt);
@@ -58,10 +57,10 @@ function validate(batch) {
 
   const sqlDate = (value) => value.slice(0, -1).replace("T", " ");
   return {
-    book: [DEV_READER_ID, book.bookId, book.title, book.wordCount],
-    session: [DEV_READER_ID, session.sessionId, book.bookId, sqlDate(start), sqlDate(end),
+    book: [readerId, book.bookId, book.title, book.wordCount],
+    session: [readerId, session.sessionId, book.bookId, sqlDate(start), sqlDate(end),
       session.activeReadingSeconds, session.wordsReadThrough],
-    completion: [DEV_READER_ID, completion.completionId, session.sessionId, book.bookId, sqlDate(completed)],
+    completion: [readerId, completion.completionId, session.sessionId, book.bookId, sqlDate(completed)],
   };
 }
 
@@ -98,15 +97,15 @@ async function saveRecord(connection, table, columns, values) {
   );
 }
 
-async function save(batch) {
-  const rows = validate(batch);
+async function save(batch, readerId) {
+  const rows = validate(batch, readerId);
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
     const [reader] = await connection.query(
-      "SELECT reader_id FROM readers WHERE reader_id = ? FOR UPDATE", [DEV_READER_ID],
+      "SELECT reader_id FROM readers WHERE reader_id = ? FOR UPDATE", [readerId],
     );
-    if (!reader) throw new Error("DEV_READER_ID does not exist in readers.");
+    if (!reader) throw new Error("Authenticated reader does not exist in readers.");
     await saveRecord(connection, "reading_books",
       ["reader_id", "book_id", "title", "word_count"], rows.book);
     await saveRecord(connection, "reading_sessions",
@@ -137,16 +136,15 @@ createServer(async (request, response) => {
     if (!isSync && !isTotals) {
       throw new RequestError(404, "Endpoint not found.");
     }
-    const supplied = Buffer.from(request.headers.authorization ?? "");
-    if (supplied.length !== authorization.length || !timingSafeEqual(supplied, authorization)) {
-      throw new RequestError(401, "A valid development token is required.");
-    }
+    const { readerId, status } = await resolveReader(request.headers.authorization);
+    if (status === 401) throw new RequestError(401, "A valid sign-in token is required.");
+    if (status === 403) throw new RequestError(403, "This account is not linked to a reader.");
     if (isTotals) {
       const [totals] = await pool.query(
         `SELECT COUNT(*) AS sessions, COALESCE(SUM(active_reading_seconds), 0) AS active_seconds,
           (SELECT COUNT(DISTINCT book_id) FROM reading_completions WHERE reader_id = ?) AS finished_books
          FROM reading_sessions WHERE reader_id = ?`,
-        [DEV_READER_ID, DEV_READER_ID],
+        [readerId, readerId],
       );
       send(200, {
         sessions: Number(totals.sessions),
@@ -155,7 +153,7 @@ createServer(async (request, response) => {
       });
       return;
     }
-    send(200, await save(await readJson(request)));
+    send(200, await save(await readJson(request), readerId));
   } catch (error) {
     if (error instanceof RequestError) {
       if (error.status === 413) response.setHeader("Connection", "close");
