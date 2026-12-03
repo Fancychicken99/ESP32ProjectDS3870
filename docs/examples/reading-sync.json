@@ -1,0 +1,21 @@
+{
+  "book": {
+    "bookId": "book-demo-001",
+    "title": "The Lantern Trail",
+    "wordCount": 600
+  },
+  "session": {
+    "sessionId": "session-demo-001",
+    "bookId": "book-demo-001",
+    "startedAt": "2026-11-29T20:00:00Z",
+    "endedAt": "2026-11-29T20:02:30Z",
+    "activeReadingSeconds": 120,
+    "wordsReadThrough": 600
+  },
+  "completion": {
+    "completionId": "completion-demo-001",
+    "bookId": "book-demo-001",
+    "sessionId": "session-demo-001",
+    "completedAt": "2026-11-29T20:02:30Z"
+  }
+}
