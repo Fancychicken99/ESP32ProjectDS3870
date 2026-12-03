@@ -68,6 +68,12 @@ const minuteFormat = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
 });
 
+type ReadingTotals = {
+  sessions: number;
+  finishedBooks: number;
+  activeReadingSeconds: number;
+};
+
 function Dashboard({ route }: { route: string }) {
   const { book, session, completion } = sample;
   const progress = Math.round((session.wordsReadThrough / book.wordCount) * 100);
@@ -79,7 +85,23 @@ function Dashboard({ route }: { route: string }) {
   const [equipped, setEquipped] = useState(false);
   const [metric, setMetric] = useState<"books" | "time">("books");
   const [optedIn, setOptedIn] = useState(false);
+  const [savedTotals, setSavedTotals] = useState<ReadingTotals | null>();
   const overview = route === "#dashboard";
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || (route !== "#dashboard" && route !== "#library")) return;
+    const controller = new AbortController();
+    fetch("./api/v1/reading-totals", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Reading totals unavailable");
+        return response.json();
+      })
+      .then(setSavedTotals)
+      .catch(() => {
+        if (!controller.signal.aborted) setSavedTotals(null);
+      });
+    return () => controller.abort();
+  }, [route]);
 
   const readers = [
     { name: "Maple", books: 6, time: 45 },
@@ -119,13 +141,18 @@ function Dashboard({ route }: { route: string }) {
             </div>
           </article>
           <div className="reading-log">
+            <h3>Reading totals</h3>
+            <p className="sample" role="status">
+              {savedTotals ? "Synced reading data" : !import.meta.env.DEV ? "Sample data"
+                : savedTotals === undefined ? "Checking local database…" : "Sample data · Local API unavailable"}
+            </p>
             <dl className="stat-grid" aria-label="Reading totals">
-              <div><dt>Books finished</dt><dd>{finishedBooks}</dd></div>
-              <div><dt>Words read</dt><dd>{session.wordsReadThrough.toLocaleString("en")}</dd></div>
-              <div><dt>Active time</dt><dd>{minuteFormat.format(activeMinutes)}</dd></div>
+              <div><dt>Books finished</dt><dd>{savedTotals?.finishedBooks ?? finishedBooks}</dd></div>
+              <div><dt>Sessions</dt><dd>{savedTotals?.sessions ?? 1}</dd></div>
+              <div><dt>Active time</dt><dd>{minuteFormat.format(savedTotals ? savedTotals.activeReadingSeconds / 60 : activeMinutes)}</dd></div>
             </dl>
             <section className="session-card" aria-labelledby="session-title">
-              <h3 id="session-title">Latest session</h3>
+              <h3 id="session-title">Sample session</h3>
               <p><strong>{book.title}</strong> · <time dateTime={session.startedAt}>{sessionDate}</time></p>
               <p>{minuteFormat.format(activeMinutes)} reading · {finished ? "Story completed" : "Progress saved"}</p>
             </section>
