@@ -75,6 +75,36 @@ characteristic. A single byte `03` confirms acceptance. `04` means the
 reader rejected the transfer. An incomplete transfer leaves the playing book
 available.
 
+### Live playback and display controls
+
+Use characteristic ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2 on the same service.
+Send one GATT write with response, then read the control characteristic.
+Its single-byte status is 01 for a queued command or 04 for rejection.
+Discovery of this characteristic distinguishes this firmware from the upload-only
+version. A control command requires a verified book. A full queue rejects a
+command so the phone can retry.
+
+| Write bytes (hex opcodes) | Action |
+| --- | --- |
+| 01 | Play from the paused position. Playing again at the end requires Restart. |
+| 02 | Pause on the current word. |
+| 03 | Restart from the first word and play. |
+| 04, font, size, WPM low, WPM high, red, green, blue | Apply the profile to the loaded book, including while paused. Pace is 100–700 WPM. |
+
+Font IDs are 00 Arimo (Arial equivalent), 01 Gelasio (Georgia equivalent),
+02 Tinos (Times New Roman equivalent), 03 Open Sans, and 04 Roboto.
+Size IDs are 00 small (14 px), 01 medium (20 px), and 02 large (26 px).
+Long words can shrink to fit while preserving the focus position.
+The surrounding context uses the same face at 14 px in dim gray above,
+below, and beside the active word where there is text.
+
+The phone can also append the font and size bytes to the original 14-byte
+upload-begin packet. The original packet still works and defaults to medium
+Open Sans. Upload still starts playback automatically. The phone is the
+playback controller and the reader uses no physical buttons or joystick.
+Playback continues after a Bluetooth disconnect and can be controlled again
+after reconnecting.
+
 ## Check the onboard LED
 
 `firmware/LedCheck` is a standalone Arduino sketch. It uses the Arduino-ESP32

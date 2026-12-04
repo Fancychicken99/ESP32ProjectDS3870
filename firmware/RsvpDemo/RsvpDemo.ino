@@ -8,6 +8,7 @@
 constexpr char kName[] = "DS3870 Reader";
 constexpr char kService[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a0";
 constexpr char kUpload[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a1";
+constexpr char kControl[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2";
 constexpr size_t kMaxBook = 128 * 1024;
 constexpr uint32_t kChecksumStart = 0x811c9dc5;
 constexpr uint8_t kReady = 3;
@@ -20,13 +21,17 @@ struct Book {
   uint8_t red = 227;
   uint8_t green = 75;
   uint8_t blue = 95;
+  uint8_t font = 3;
+  uint8_t textSize = 1;
 };
 
 Book incoming, pending, reading;
 SemaphoreHandle_t bookMutex;
+QueueHandle_t commands;
+bool bookAvailable = false;  // Guarded by bookMutex and remains true until reset.
 size_t received = 0;
 uint32_t expectedChecksum = 0, checksum = kChecksumStart;
-size_t cursor = 0;
+size_t cursor = 0, shownStart = 0, shownEnd = 0;
 uint32_t nextWordAt = 0;
 bool playing = false;
 
@@ -52,7 +57,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
     const size_t count = value.length();
     uint8_t result = kRejected;
 
-    if (count == 14 && packet[0] == 1) {
+    if ((count == 14 || (count == 16 && packet[14] < 5 && packet[15] < 3)) && packet[0] == 1) {
       clearIncoming();
       const size_t size = readUint32(packet + 1);
       const uint16_t pace = uint16_t(packet[9]) | (uint16_t(packet[10]) << 8);
@@ -64,6 +69,10 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
           incoming.red = packet[11];
           incoming.green = packet[12];
           incoming.blue = packet[13];
+          if (count == 16) {
+            incoming.font = packet[14];
+            incoming.textSize = packet[15];
+          }
           expectedChecksum = readUint32(packet + 5);
           checksum = kChecksumStart;
           result = 1;
@@ -90,7 +99,9 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
       if (hasText) {
         xSemaphoreTake(bookMutex, portMAX_DELAY);
         free(pending.bytes);
+        xQueueReset(commands);
         pending = incoming;
+        bookAvailable = true;
         incoming = {};
         xSemaphoreGive(bookMutex);
         result = kReady;
@@ -104,6 +115,47 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
   }
 };
 
+enum class Action : uint8_t { Play = 1, Pause, Restart, Profile };
+
+struct Command {
+  Action action;
+  uint16_t wpm = 0;
+  uint8_t font = 0, textSize = 0, red = 0, green = 0, blue = 0;
+};
+
+void applyCommand(const Command &command, uint32_t now);
+
+class ControlCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) override {
+    const String value = characteristic->getValue();
+    const auto *packet = reinterpret_cast<const uint8_t *>(value.c_str());
+    uint8_t status = kRejected;
+    if (value.length() == 0) {
+      characteristic->setValue(&status, 1);
+      return;
+    }
+
+    Command command{static_cast<Action>(packet[0])};
+    bool valid = value.length() == 1 && packet[0] >= 1 && packet[0] <= 3;
+    if (command.action == Action::Profile && value.length() == 8) {
+      command.font = packet[1];
+      command.textSize = packet[2];
+      command.wpm = uint16_t(packet[3]) | (uint16_t(packet[4]) << 8);
+      command.red = packet[5];
+      command.green = packet[6];
+      command.blue = packet[7];
+      valid = command.font < 5 && command.textSize < 3 &&
+              command.wpm >= 100 && command.wpm <= 700;
+    }
+    xSemaphoreTake(bookMutex, portMAX_DELAY);
+    if (valid && bookAvailable && xQueueSend(commands, &command, 0) == pdTRUE) {
+      status = 1;
+    }
+    xSemaphoreGive(bookMutex);
+    characteristic->setValue(&status, 1);
+  }
+};
+
 class ReaderCallbacks : public BLEServerCallbacks {
   void onDisconnect(BLEServer *server) override {
     clearIncoming();
@@ -113,13 +165,15 @@ class ReaderCallbacks : public BLEServerCallbacks {
 
 UploadCallbacks uploadCallbacks;
 ReaderCallbacks readerCallbacks;
+ControlCallbacks controlCallbacks;
 
 void setup() {
   Serial.begin(115200);
   displayBegin();
   displayMessage("DS3870 Reader", "Connect and upload a text file");
   bookMutex = xSemaphoreCreateMutex();
-  if (!bookMutex) {
+  commands = xQueueCreate(8, sizeof(Command));
+  if (!bookMutex || !commands) {
     displayMessage("Startup failed", "Could not allocate memory");
     return;
   }
@@ -133,6 +187,10 @@ void setup() {
   upload->setCallbacks(&uploadCallbacks);
   const uint8_t status = 0;
   upload->setValue(&status, 1);
+  auto *control = service->createCharacteristic(
+      kControl, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_READ);
+  control->setCallbacks(&controlCallbacks);
+  control->setValue(&status, 1);
   service->start();
   auto *advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(kService);
@@ -141,19 +199,59 @@ void setup() {
   Serial.println("RSVP BLE ready");
 }
 
+void drawCurrentWord() {
+  displayWord(reading.bytes, reading.size, shownStart, shownEnd,
+              reading.red, reading.green, reading.blue, reading.font, reading.textSize);
+}
+
+void applyCommand(const Command &command, uint32_t now) {
+  switch (command.action) {
+    case Action::Play:
+      if (!playing && (shownEnd || cursor < reading.size)) {
+        playing = true;
+        nextWordAt = shownEnd ? now + 60000u / reading.wpm : now;
+      }
+      break;
+    case Action::Pause:
+      playing = false;
+      break;
+    case Action::Restart:
+      cursor = shownStart = shownEnd = 0;
+      playing = true;
+      nextWordAt = now;
+      break;
+    case Action::Profile:
+      reading.font = command.font;
+      reading.textSize = command.textSize;
+      reading.wpm = command.wpm;
+      reading.red = command.red;
+      reading.green = command.green;
+      reading.blue = command.blue;
+      if (shownEnd) drawCurrentWord();
+      if (playing && shownEnd) nextWordAt = now + 60000u / reading.wpm;
+      break;
+  }
+}
+
 void loop() {
-  if (!bookMutex) {
+  if (!bookMutex || !commands) {
     delay(100);
     return;
   }
+  Command batch[8];
+  size_t count = 0;
   xSemaphoreTake(bookMutex, portMAX_DELAY);
   Book next = pending;
   pending = {};
+  while (count < sizeof(batch) / sizeof(batch[0]) &&
+         xQueueReceive(commands, &batch[count], 0) == pdTRUE) {
+    ++count;
+  }
   xSemaphoreGive(bookMutex);
   if (next.bytes) {
     free(reading.bytes);
     reading = next;
-    cursor = 0;
+    cursor = shownStart = shownEnd = 0;
     playing = true;
     nextWordAt = millis();
     Serial.printf("Verified %u bytes at %u WPM\n",
@@ -161,16 +259,18 @@ void loop() {
   }
 
   const uint32_t now = millis();
+  for (size_t i = 0; i < count; ++i) applyCommand(batch[i], now);
   if (playing && static_cast<int32_t>(now - nextWordAt) >= 0) {
     while (cursor < reading.size && separator(reading.bytes[cursor])) ++cursor;
     if (cursor == reading.size) {
       playing = false;
-      displayMessage("Story finished", "Upload again to replay");
+      shownEnd = 0;
+      displayMessage("Story finished", "Tap Restart on your phone");
     } else {
-      const size_t start = cursor;
+      shownStart = cursor;
       while (cursor < reading.size && !separator(reading.bytes[cursor])) ++cursor;
-      displayWord(reading.bytes, reading.size, start, cursor,
-                  reading.red, reading.green, reading.blue);
+      shownEnd = cursor;
+      drawCurrentWord();
       nextWordAt = now + 60000u / reading.wpm;
     }
   }

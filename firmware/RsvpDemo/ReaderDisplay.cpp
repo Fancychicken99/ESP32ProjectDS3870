@@ -10,30 +10,88 @@
 #include <Adafruit_ST7789.h>
 #include <SPI.h>
 
+#include "ReaderFonts.h"
+
 namespace {
 Adafruit_ST7789 screen(&SPI, RSVP_DISPLAY_CS, RSVP_DISPLAY_DC, RSVP_DISPLAY_RST);
 GFXcanvas16 *line = nullptr;
 constexpr uint16_t kContext = 0x52aa;
 
+struct TextRun {
+  char text[96] = {};
+  size_t count = 0;
+  int width = 0;
+};
+
 char visibleChar(char c) {
   return c >= 32 && c <= 126 ? c : '?';
 }
 
-void printContext(size_t begin, size_t finish, int x, int y, const char *text) {
-  line->setCursor(x, y);
-  line->setTextSize(1);
-  line->setTextColor(kContext);
-  bool gap = false;
-  for (size_t i = begin; i < finish; ++i) {
-    const char c = text[i];
-    if (c == ' ' || c == '\r' || c == '\n' || c == '\t' || c == '\f') {
-      if (!gap) line->write(' ');
-      gap = true;
-    } else {
-      gap = false;
-      line->write(visibleChar(c));
+bool whitespace(char c) {
+  return c == ' ' || c == '\r' || c == '\n' || c == '\t' || c == '\f';
+}
+
+const GFXglyph &glyph(const GFXfont *font, char c) {
+  return font->glyph[visibleChar(c) - ' '];
+}
+
+// Walk away from the word, folding each whitespace run into one space.
+TextRun readContext(const char *text, size_t length, size_t &cursor,
+                    bool backwards, int room, const GFXfont *font) {
+  TextRun run;
+  while (run.count < sizeof(run.text) - 1 && (backwards ? cursor > 0 : cursor < length)) {
+    const char source = text[backwards ? cursor - 1 : cursor];
+    const char c = whitespace(source) ? ' ' : visibleChar(source);
+    const bool repeatedSpace = c == ' ' && (run.count == 0 || run.text[run.count - 1] == ' ');
+    const int advance = repeatedSpace ? 0 : glyph(font, c).xAdvance;
+    if (run.width + advance > room) break;
+    if (backwards) --cursor;
+    else ++cursor;
+    if (repeatedSpace) continue;
+    run.text[run.count++] = c;
+    run.width += advance;
+  }
+  if (run.count && run.text[run.count - 1] == ' ') {
+    --run.count;
+    run.width -= glyph(font, ' ').xAdvance;
+  }
+  if (backwards) {
+    for (size_t i = 0; i < run.count / 2; ++i) {
+      const char c = run.text[i];
+      run.text[i] = run.text[run.count - 1 - i];
+      run.text[run.count - 1 - i] = c;
     }
   }
+  return run;
+}
+
+void drawContext(const TextRun &run, int x, int baseline, const GFXfont *font) {
+  line->setFont(font);
+  line->setTextSize(1);
+  line->setTextColor(kContext);
+  line->setCursor(x, baseline);
+  for (size_t i = 0; i < run.count; ++i) line->write(run.text[i]);
+}
+
+struct WordLayout {
+  int x;
+  int right;
+};
+
+WordLayout layoutWord(const char *word, int count, int focus, int anchor, const GFXfont *font) {
+  int advance = 0;
+  int focusCenter = 0;
+  int right = 0;
+
+  for (int i = 0; i < count; ++i) {
+    const auto &letter = glyph(font, word[i]);
+    if (i == focus) focusCenter = advance + letter.xOffset + letter.width / 2;
+
+    right = max(right, advance + letter.xOffset + letter.width);
+    advance += letter.xAdvance;
+  }
+  const int x = anchor - focusCenter;
+  return {x, x + right};
 }
 }
 #endif
@@ -50,8 +108,8 @@ void displayBegin() {
   pinMode(RSVP_DISPLAY_BL, OUTPUT);
   digitalWrite(RSVP_DISPLAY_BL, HIGH);
 #endif
-  line = new GFXcanvas16(screen.width(), 48);
-  line->setTextWrap(false);
+  line = new GFXcanvas16(screen.width(), 84);
+  if (line) line->setTextWrap(false);
   screen.setTextWrap(false);
   screen.fillScreen(ST77XX_BLACK);
 #else
@@ -74,43 +132,46 @@ void displayMessage(const char *title, const char *detail) {
 }
 
 void displayWord(const char *text, size_t length, size_t start, size_t end,
-                 uint8_t red, uint8_t green, uint8_t blue) {
-  const auto visibleLength = static_cast<int>(min(end - start, size_t(60)));
+                 uint8_t red, uint8_t green, uint8_t blue, uint8_t font, uint8_t textSize) {
+  const auto visibleLength = static_cast<int>(min(end - start, size_t(128)));
+  if (!visibleLength) return;
   Serial.printf("%.*s\n", visibleLength, text + start);
 #ifdef RSVP_DISPLAY_CONFIGURED
   if (!line || !line->getBuffer()) return;
   line->fillScreen(ST77XX_BLACK);
   const int width = line->width();
+  const int height = line->height();
   const int anchor = width / 2;
-  // Use a letter near the first third and keep its center on the same x coordinate.
   const int focus = (visibleLength - 1) / 3;
-  int scale = 3;
-  while (scale > 1 &&
-         (focus * 6 * scale + 3 * scale > anchor ||
-          (visibleLength - focus) * 6 * scale - 3 * scale > width - anchor)) {
-    --scale;
+  const GFXfont *wordFont = kReaderFonts[font][textSize];
+  WordLayout layout = layoutWord(text + start, visibleLength, focus, anchor, wordFont);
+  while (textSize > 0 && (layout.x < 3 || layout.right > width - 3)) {
+    wordFont = kReaderFonts[font][--textSize];
+    layout = layoutWord(text + start, visibleLength, focus, anchor, wordFont);
   }
-  const int x = anchor - focus * 6 * scale - 3 * scale;
-  const int wordRight = min(width, x + visibleLength * 6 * scale);
-  const int wordY = (line->height() - 8 * scale) / 2;
 
-  size_t left = start;
-  const size_t leftRoom = x > 10 ? (x - 8) / 6 : 0;
-  while (left > 0 && start - left < leftRoom) --left;
-  printContext(left, start, max(0, x - 6 * static_cast<int>(start - left)),
-               (line->height() - 8) / 2, text);
-  const size_t rightRoom = (width - wordRight) / 6;
-  const size_t rightEnd = end + min(length - end, rightRoom);
-  printContext(end, rightEnd, wordRight, (line->height() - 8) / 2, text);
+  const GFXfont *contextFont = kReaderFonts[font][0];
+  constexpr int margin = 5;
+  constexpr int gap = 7;
+  size_t before = start;
+  size_t after = end;
+  const TextRun left = readContext(text, length, before, true, layout.x - gap - margin, contextFont);
+  const TextRun right = readContext(text, length, after, false, width - layout.right - gap - margin, contextFont);
+  const TextRun above = readContext(text, length, before, true, width - margin * 2, contextFont);
+  const TextRun below = readContext(text, length, after, false, width - margin * 2, contextFont);
+  const int baseline = height / 2 + 7;
 
-  line->setTextSize(scale);
-  // Draw glyphs at explicit coordinates so a cropped long word stays aligned.
+  drawContext(above, (width - above.width) / 2, baseline - 30, contextFont);
+  drawContext(left, layout.x - gap - left.width, baseline, contextFont);
+  drawContext(right, layout.right + gap, baseline, contextFont);
+  drawContext(below, (width - below.width) / 2, baseline + 25, contextFont);
+
+  line->setFont(wordFont);
+  line->setCursor(layout.x, baseline);
   for (int i = 0; i < visibleLength; ++i) {
-    const uint16_t color = i == focus ? screen.color565(red, green, blue) : ST77XX_WHITE;
-    line->drawChar(x + i * 6 * scale, wordY, visibleChar(text[start + i]),
-                   color, ST77XX_BLACK, scale);
+    line->setTextColor(i == focus ? screen.color565(red, green, blue) : ST77XX_WHITE);
+    line->write(visibleChar(text[start + i]));
   }
-  screen.drawRGBBitmap(0, (screen.height() - line->height()) / 2,
-                       line->getBuffer(), width, line->height());
+  screen.drawRGBBitmap(0, (screen.height() - height) / 2, line->getBuffer(), width, height);
 #endif
 }
