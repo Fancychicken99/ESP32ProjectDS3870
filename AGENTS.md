@@ -27,8 +27,17 @@ choosing the next feature; if no objective is given, ask what to work on next.
 - Inspect the current branch, HEAD, working tree, and available tools first.
   `Dev` is the development branch used for the verified milestone; do not
   assume every session starts there or switch away from existing user work.
-- Preserve existing changes. Do not commit, push, merge, or publish an
-  environment unless the user instructs you to do so.
+- Preserve existing changes and stage only the files you changed for the task.
+- Commit and push your own work automatically to the GitHub branch used for
+  the task, without waiting for a separate request. Commit at each coherent,
+  verified checkpoint and push it promptly so other agents can see current
+  progress. Before handing off, verify that the remote branch contains your
+  latest commit and report any push failure.
+- Use a descriptive commit subject that names the change. Add a commit body
+  with the reason for the change, the checks you ran, and any known remaining
+  work when that context would help the next agent.
+- Get explicit user authorization before merging branches or publishing an
+  environment.
 - Never request secret values in chat or write credentials into the repository.
 - Cloud tasks already have an isolated workspace. Use the existing checkout;
   do not create a Git worktree unless requested.
