@@ -7,6 +7,25 @@ board's onboard RGB LED. The project uses Bluetooth Low Energy (BLE).
 The first milestone was verified on a BLU G50 Plus running Android 10.
 The custom app connected to the ESP32 over BLE and toggled the onboard RGB LED.
 
+## Project layout
+
+Use this branch for development across the reader, Android demos, and dashboard.
+
+| Path | Contents |
+| --- | --- |
+| [firmware/](firmware/) | ESP32 RSVP reader, BLE LED demo, and standalone LED check |
+| [android/](android/) | Java RSVP uploader and LED app. Use this Gradle project for the hardware demos. |
+| [app/](app/) | Earlier standalone Java companion prototype with story import, preferences, and BLE discovery. It uses the root Gradle project and does not upload stories. |
+| [web/](web/README.md) | Dashboard and account preview |
+| [api/](api/README.md) | Reading sync and reader sign-in API |
+| [database/](database/README.md) | MariaDB migrations |
+| [docs/examples/](docs/examples/README.md) | Example sync records and API documentation |
+
+The hardware build commands below target the Gradle project in `android/`.
+To build the standalone companion, run `gradle -p . :app:assembleDebug` with
+JDK 17 and Android SDK Platform 35. Its debug APK is in
+`app/build/outputs/apk/debug/`.
+
 ## RSVP file upload demo
 
 The demo pairs the `firmware/RsvpDemo` sketch with the **RSVP Reader Demo**

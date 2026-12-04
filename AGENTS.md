@@ -25,8 +25,8 @@ choosing the next feature; if no objective is given, ask what to work on next.
 - State which actions you can perform and which require the user's PC, board,
   or phone. Do useful independent work before asking a blocking question.
 - Inspect the current branch, HEAD, working tree, and available tools first.
-  `Dev` is the development branch used for the verified milestone; do not
-  assume every session starts there or switch away from existing user work.
+  Use `codex/integrated-development` for ongoing work across firmware, Android,
+  web, and the API. Check the active branch and preserve existing user work.
 - Preserve existing changes and stage only the files you changed for the task.
 - Commit and push your own work automatically to the GitHub branch used for
   the task, without waiting for a separate request. Commit at each coherent,
