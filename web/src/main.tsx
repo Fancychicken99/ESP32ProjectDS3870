@@ -9,36 +9,36 @@ const palette: Record<string, string> = {
   T: "#62b8a5", b: "#52332d",
 };
 
-const adventurer = [
-  "......xxxx......",
-  ".....xHHhhx.....",
-  "....xHHHhhhx....",
-  "...xHHhhhhsx....",
-  "...xhhssxsx.....",
-  "....xsssssxx....",
-  ".....xsssx......",
-  "....xxwwxxx.....",
-  "...xsxwwxdxx....",
-  "...xxxwwxdxsx...",
-  "....xxbgbxxx....",
-  ".....xdddx......",
-  ".....xdxdx......",
-  "....xbdxbdx.....",
-  "....xbb.xbbx....",
-  "...xxxxx.xxxx...",
+const bookworm = [
+  "................",
+  ".........xxxxx..",
+  "........xPPPSSx.",
+  ".......xPPPPSSSx",
+  ".......xPSxSxSSx",
+  ".......xPSwSwSSx",
+  "........xSSbSSx.",
+  "........xCSSCx..",
+  "..xx....xPSSxkk.",
+  ".xPPx..xPSSxKjk.",
+  ".xPSSxxPSSxKKjk.",
+  "..xSSCSSSxKKKk..",
+  "...xxxxxxkkkk...",
+  "...xwwxxwwwwx...",
+  "....xggxxggx....",
+  ".....xxxxxx.....",
 ];
 
-const cloaked = [
-  ...adventurer.slice(0, 7),
-  "....xTTTttx.....",
-  "...xTTTgtttx....",
-  "...xTtwwtttx....",
-  "..xTtxbgbtttx...",
-  "..xtxxdddxttx...",
-  "..xt.xdxdx.ttx..",
-  "..xxxbdxbdxxxx..",
-  ...adventurer.slice(14),
-];
+const wormColors = {
+  Moss: { P: "#b7db85", S: "#78aa58", C: "#527a42" },
+  Peach: { P: "#ffbb9a", S: "#e88871", C: "#a64f54" },
+  Lavender: { P: "#d9c4ff", S: "#ac8fe2", C: "#735aa6" },
+};
+type WormColor = keyof typeof wormColors;
+
+function loadWormColor(): WormColor {
+  const saved = localStorage.getItem("rsvp-worm-color");
+  return saved === "Peach" || saved === "Lavender" ? saved : "Moss";
+}
 
 const lantern = [
   "...gg...",
@@ -51,12 +51,14 @@ const lantern = [
   "........",
 ];
 
-function Sprite({ rows, label }: { rows: string[]; label: string }) {
+function Sprite({ rows, label, colors = palette }: {
+  rows: string[]; label: string; colors?: Record<string, string>;
+}) {
   return (
     <span className="sprite" role="img" aria-label={label}
       style={{ gridTemplateColumns: `repeat(${rows[0].length}, 1fr)` }}>
       {rows.flatMap((row) => [...row]).map((pixel, index) => (
-        <span key={index} style={{ backgroundColor: palette[pixel] }} />
+        <span key={index} style={{ backgroundColor: colors[pixel] }} />
       ))}
     </span>
   );
@@ -82,11 +84,22 @@ function Dashboard({ route }: { route: string }) {
   const finishedBooks = Number(finished);
   const sessionDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
     .format(new Date(session.startedAt));
-  const [equipped, setEquipped] = useState(false);
+  const [wormColor, setWormColor] = useState(loadWormColor);
+  const [equipped, setEquipped] = useState(() => localStorage.getItem("rsvp-worm-cloak") === "true");
   const [metric, setMetric] = useState<"books" | "time">("books");
   const [optedIn, setOptedIn] = useState(false);
   const [savedTotals, setSavedTotals] = useState<ReadingTotals | null>();
   const overview = route === "#dashboard";
+  const wearingCloak = equipped && finished;
+  const wormPalette = {
+    ...palette, ...wormColors[wormColor],
+    ...(wearingCloak ? { K: "#287b77", k: "#101329", j: "#e9ae53" } : {}),
+  };
+
+  useEffect(() => {
+    localStorage.setItem("rsvp-worm-color", wormColor);
+    localStorage.setItem("rsvp-worm-cloak", String(equipped));
+  }, [wormColor, equipped]);
 
   useEffect(() => {
     if (!import.meta.env.DEV || (route !== "#dashboard" && route !== "#library")) return;
@@ -164,10 +177,21 @@ function Dashboard({ route }: { route: string }) {
           <h2 id="wardrobe-title">Wardrobe</h2>
           <div className="wardrobe">
             <div className="portrait">
-              <Sprite rows={equipped ? cloaked : adventurer}
-                label={equipped ? "Avatar wearing the Traveler Cloak" : "Base avatar"} />
+              <Sprite rows={bookworm} colors={wormPalette}
+                label={`${wormColor} bookworm${wearingCloak ? " wearing the Traveler Cloak" : ""}`} />
             </div>
             <div className="items">
+              <fieldset className="item worm-colors">
+                <legend>Worm color</legend>
+                {(["Moss", "Peach", "Lavender"] as const).map((color) => (
+                  <label key={color}>
+                    <input type="radio" name="worm-color" value={color}
+                      checked={wormColor === color} onChange={() => setWormColor(color)} />
+                    <span className="color-chip" style={{ background: wormColors[color].S }} aria-hidden="true" />
+                    {color}
+                  </label>
+                ))}
+              </fieldset>
               <div className="item">
                 <h3>Traveler Cloak</h3>
                 {finished ? (
