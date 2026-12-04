@@ -9,7 +9,7 @@ The custom app connected to the ESP32 over BLE and toggled the onboard RGB LED.
 
 ## Project layout
 
-Use this branch for development across the reader, Android demos, and dashboard.
+Use `Dev` for shared development across the reader, Android demos, and dashboard.
 
 | Path | Contents |
 | --- | --- |
@@ -55,6 +55,9 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
 5. Check for white current-word text on a black background, one letter in the
    color shown by the selected phone swatch, and dim gray context on either
    side where space permits. Upload again to replay.
+
+The project owner confirmed the 180-degree screen orientation on the physical
+display on December 3, 2026.
 
 This demo holds the current file in PSRAM. The 128 KiB limit, ASCII display,
 and automatic playback are demo constraints. Playback and the book reset when
