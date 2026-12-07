@@ -90,7 +90,10 @@ public class MainActivity extends Activity{
  c.addView(applyProfile);
  profileStatus = txt(c, "Your selections are saved on this phone.", 13, 0xff53627a, false);
  profileStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
- c=card(p,"04  COMPANION");txt(c,"Choose an outfit.",14,0xff53627a,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer","Cozy night","Golden star"}));c.addView(outfit);b=btn("Save companion outfit");c.addView(b);b.setOnClickListener(v->{prefs().edit().putInt("outfit",outfit.getSelectedItemPosition()).apply();Toast.makeText(this,"Outfit saved",0).show();});
+ c=card(p,"04  COMPANION");
+ b=btn("Open Bookworm’s reading room");c.addView(b);
+ b.setOnClickListener(v -> startActivity(new Intent(this, ReadingRoomActivity.class)));
+ txt(c,"Choose an outfit.",14,0xff53627a,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer","Cozy night","Golden star"}));c.addView(outfit);b=btn("Save companion outfit");c.addView(b);b.setOnClickListener(v->{prefs().edit().putInt("outfit",outfit.getSelectedItemPosition()).apply();Toast.makeText(this,"Outfit saved",0).show();});
  c=card(p,"05  CHECK IN");
  xpTotal=txt(c,"",16,0xff16243a,true);
  updateXpTotal();

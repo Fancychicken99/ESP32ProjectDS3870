@@ -90,9 +90,9 @@ Confirm course requirements before selecting hosting or accounts.
 
 - Keep the companion, its bookshelf, and its reading corner in the phone app.
   Keep companion artwork, outfits, and dialogue off the ESP32 to save space.
-  Plan a dedicated library screen where the bookworm moves and talks and each
-  distinct finished book adds one visible spine. Use synced completion IDs
-  so retries cannot add extra spines.
+  The Android reading room shows one spine per locally synced finished book
+  and uses the existing web artwork. Preserve the readable list of finished
+  books, reduced-motion setting, and the Android animation preference.
 - Keep device storage focused on reading and handoff. Budget separately for
   book files, resume settings, and queued progress. Measure the available
   filesystem space under the actual partition layout before choosing limits.

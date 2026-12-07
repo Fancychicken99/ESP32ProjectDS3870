@@ -153,6 +153,20 @@ For a multipart document, finish and sync only its first part and verify the
 whole book is absent. Finish and sync the remaining parts and verify it appears
 once under the original title.
 
+### Bookworm’s reading room
+
+Open **Bookworm’s reading room** from **Companion**. The shelf shows one
+spine per finished book saved on this phone. Use the shelf controls when
+there are more than 24 books, or open **Browse finished titles** for a text
+list with reading times. The room also shows the phone’s synced XP and
+current level. **Talk to Bookworm** cycles through spoiler-free dialogue.
+The artwork is shared with the web dashboard and lives on the phone.
+
+Use **Reduce room motion** for a still scene. The app also respects
+Android’s disabled animation setting. Check that finishing a book and
+syncing it adds exactly one spine, and that the shelf, titles, and dialogue
+are usable with TalkBack and large system text.
+
 ### Document import
 
 Conversion runs on the phone. Preview the extracted text and size before
