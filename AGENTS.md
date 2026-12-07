@@ -119,11 +119,14 @@ Confirm course requirements before selecting hosting or accounts.
 - Keep account creation simple. Use clear field labels and errors, mask
   passwords by default, and provide a show or hide control. Avoid forcing
   a fixed format on free-form usernames and email addresses.
-- Explore on-phone conversion of PDF, EPUB, and DOCX to the reader's plain-text
-  format. Preserve reading order, show a preview and resulting size, and
-  report unsupported files clearly. A PDF with scanned pages needs OCR,
-  while text-based PDFs can use text extraction. Keep conversion and companion
-  content off the reader.
+- The Java app converts DOCX, EPUB, PDF, and TXT on the phone, previews the
+  converted text and size, and splits large imports at the reader's transfer
+  limit. PDFBox handles embedded PDF text and bundled ML Kit handles
+  image-only PDFs. Keep conversion and companion content off the reader.
+- Gemini is an option for future opt-in OCR or difficult reading order.
+  If implementing a cloud fallback, use an authenticated server endpoint,
+  keep credentials server-side, and ask before sending the user's document.
+  Preserve the local import and preview workflow.
 
 ## Build and validation
 

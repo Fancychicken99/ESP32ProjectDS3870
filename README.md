@@ -50,10 +50,10 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
 2. On the phone, open **RSVP Reader Demo**, turn on Bluetooth, and allow the
    requested permissions. On Android 10 or 11, turn on Location for scanning.
 3. Tap **Find nearby readers** and connect to **DS3870 Reader**.
-4. In **Library**, use **Import a text file** to save a short ASCII `.txt`
-   file on the phone, or use **Choose from library** to select a saved book.
-   Set the pace, focus color, font, and text size, then tap **Upload to reader**. A verified
-   upload starts playback automatically.
+4. In **Library**, use **Import a document** to convert a TXT, DOCX, PDF,
+   or EPUB, or use **Choose from library** to select a saved book. Set the
+   pace, focus color, font, and text size, then tap **Upload to reader**.
+   A verified upload starts playback automatically.
 5. Check for white current-word text on a black background, one letter in the
    color shown by the selected phone swatch, and dim gray context on either
    side where space permits. Upload again to replay.
@@ -70,6 +70,27 @@ between launches. To check it, import two stories, close and reopen the app,
 and switch between them using **Choose from library**. Reimporting the same
 file contents should leave one entry. The app also brings a previously saved
 story into the library when it upgrades from the single-book demo.
+
+### Document import
+
+Conversion runs on the phone. Preview the extracted text and size before
+saving it. The app reads DOCX body text, EPUB chapters in spine order, and PDF
+text with PDFBox. If a PDF has no usable embedded text, bundled ML Kit Latin
+OCR renders and reads its pages on the phone. Check the preview carefully for
+complex page layouts, mixed text-and-scan PDFs, and low-quality scans.
+Protected files are unsupported.
+
+The app normalizes the extracted text to the reader's ASCII font repertoire.
+Common accented Latin letters and smart punctuation are simplified. Other
+unsupported characters display as question marks. Documents that exceed the
+128 KiB reader transfer limit are saved as numbered parts, which you select
+and upload individually. Imports are limited to 24 MiB source documents,
+2 MiB extracted text, and 100 pages for OCR.
+
+For a physical test, import one DOCX, one text PDF, one scanned PDF, and one
+EPUB with two chapters. Check the preview and chapter order, save to the
+library, and upload a part to the reader. For a scan, try again with internet
+access off and Bluetooth on to verify the bundled OCR path.
 
 ### Demo BLE upload protocol
 

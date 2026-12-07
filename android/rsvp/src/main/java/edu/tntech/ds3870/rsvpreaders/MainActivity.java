@@ -6,6 +6,9 @@ public class MainActivity extends Activity{
  BookLibrary library;
  BookLibrary.Entry selectedBook;
  Button chooseBook;
+ Button importBook;
+ final java.util.concurrent.ExecutorService documentWorker =
+     java.util.concurrent.Executors.newSingleThreadExecutor();
  Button sendBook;
  TextView uploadStatus;
  static final UUID CONTROL = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2");
@@ -35,7 +38,7 @@ public class MainActivity extends Activity{
  chooseBook=btn("Choose from library");
  c.addView(chooseBook);
  chooseBook.setOnClickListener(v -> showLibrary());
- b=btn("Import a text file");c.addView(b);b.setOnClickListener(v->pick());
+ importBook=btn("Import a document");c.addView(importBook);importBook.setOnClickListener(v->pick());
  sendBook=btn("Upload to reader");
  c.addView(sendBook);
  sendBook.setEnabled(false);
@@ -179,19 +182,83 @@ public class MainActivity extends Activity{
       .show();
  }
 
- void pick(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/*");startActivityForResult(i,PICK);}
+ void pick() {
+  Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+  intent.addCategory(Intent.CATEGORY_OPENABLE);
+  intent.setType("*/*");
+  intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+      "text/plain", "application/pdf", "application/epub+zip",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/octet-stream", "application/zip"});
+  startActivityForResult(intent, PICK);
+ }
  @Override protected void onActivityResult(int request, int result, Intent data) {
   super.onActivityResult(request, result, data);
   if (request != PICK || result != RESULT_OK || data == null || data.getData() == null) return;
   Uri uri = data.getData();
-  try (InputStream input = getContentResolver().openInputStream(uri)) {
-   if (input == null) throw new IOException("Could not open the selected file.");
-   selectBook(library.importBook(input, bookTitle(uri)));
-   chooseBook.setEnabled(true);
-   Toast.makeText(this, "Book saved to library", Toast.LENGTH_SHORT).show();
-  } catch (IOException | SecurityException error) {
-   Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
-  }
+  importBook.setEnabled(false);
+  uploadStatus.setText("Extracting text on this phone…");
+  documentWorker.execute(() -> {
+   try (InputStream input = getContentResolver().openInputStream(uri)) {
+    if (input == null) throw new IOException("Could not open the selected file.");
+    String title = bookTitle(uri);
+    DocumentImport.Result document = DocumentImport.convert(getApplicationContext(),
+        input, title, getContentResolver().getType(uri));
+    runOnUiThread(() -> previewDocument(title, document));
+   } catch (IOException | RuntimeException error) {
+    runOnUiThread(() -> finishDocumentImport(error.getMessage() == null
+        ? "Could not convert this document." : error.getMessage()));
+   }
+  });
+ }
+
+ void previewDocument(String title, DocumentImport.Result document) {
+  if (isFinishing() || isDestroyed()) return;
+  int count = document.parts.size();
+  String summary = count == 1 ? "One reader file" : count + " reader parts";
+  int shown = Math.min(900, document.text.length());
+  String preview = document.text.substring(0, shown);
+  if (shown < document.text.length()) preview += "…";
+  new android.app.AlertDialog.Builder(this)
+      .setTitle(title)
+      .setMessage(summary + " · " + document.text.length() + " converted bytes\n\n" + preview)
+      .setNegativeButton("Cancel", (dialog, which) -> finishDocumentImport("Import cancelled."))
+      .setOnCancelListener(dialog -> finishDocumentImport("Import cancelled."))
+      .setPositiveButton("Save to library", (dialog, which) -> saveDocument(title, document))
+      .show();
+ }
+
+ void saveDocument(String title, DocumentImport.Result document) {
+  uploadStatus.setText("Saving to library…");
+  documentWorker.execute(() -> {
+   try {
+    BookLibrary.Entry first = null;
+    int count = document.parts.size();
+    for (int i = 0; i < count; i++) {
+     if (Thread.currentThread().isInterrupted()) return;
+     String label = count == 1 ? title : String.format(Locale.ROOT, "%s · Part %02d of %02d",
+         title, i + 1, count);
+     byte[] bytes = document.parts.get(i).getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+     BookLibrary.Entry saved = library.importBook(new ByteArrayInputStream(bytes), label);
+     if (i == 0) first = saved;
+    }
+    BookLibrary.Entry selected = first;
+    runOnUiThread(() -> {
+     if (isFinishing() || isDestroyed()) return;
+     selectBook(selected);
+     finishDocumentImport("Saved to library.");
+    });
+   } catch (IOException error) {
+    runOnUiThread(() -> finishDocumentImport("Could not save every part. Retry to finish importing."));
+   }
+  });
+ }
+
+ void finishDocumentImport(String message) {
+  if (isFinishing() || isDestroyed()) return;
+  importBook.setEnabled(true);
+  chooseBook.setEnabled(!library.entries().isEmpty());
+  uploadStatus.setText(message);
  }
 
  String bookTitle(Uri uri) {
@@ -204,7 +271,8 @@ public class MainActivity extends Activity{
   } catch (RuntimeException ignored) {
    // Some document providers return a stream without display metadata.
   }
-  return "Imported story.txt";
+  String last = uri.getLastPathSegment();
+  return last == null ? "Imported document" : last;
  }
  String[] perms(){return Build.VERSION.SDK_INT>=31?new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT}:new String[]{Manifest.permission.ACCESS_FINE_LOCATION};}boolean allowed(){for(String x:perms())if(checkSelfPermission(x)!=PackageManager.PERMISSION_GRANTED)return false;return true;}
  void scan(){if(a==null||!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)){connection.setText("BLE unavailable");return;}if(!a.isEnabled()){startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));return;}if(!allowed()){requestPermissions(perms(),BLE);return;}scanner=a.getBluetoothLeScanner();if(scanner==null)return;found.clear();devices.removeAllViews();scanning=true;connection.setText("Scanning...");scanner.startScan(Collections.singletonList(
@@ -346,5 +414,5 @@ public class MainActivity extends Activity{
   }
  };
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] x){super.onRequestPermissionsResult(r,p,x);if(r==BLE){if(allowed())scan();else Toast.makeText(this,"Bluetooth permission required",1).show();}}
- @Override protected void onDestroy(){closeReader();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
+ @Override protected void onDestroy(){documentWorker.shutdownNow();closeReader();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
 }
