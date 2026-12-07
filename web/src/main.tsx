@@ -73,6 +73,7 @@ function Dashboard({ route }: { route: string }) {
   const [savedTotals, setSavedTotals] = useState<ReadingTotals | null>();
   const overview = route === "#dashboard";
   const wearingVest = equipped && finished;
+  const roomBooks = savedTotals?.finishedBooks ?? finishedBooks;
 
   useEffect(() => {
     localStorage.setItem("rsvp-worm-color", wormColor);
@@ -80,7 +81,7 @@ function Dashboard({ route }: { route: string }) {
   }, [wormColor, equipped]);
 
   useEffect(() => {
-    if (!import.meta.env.DEV || (route !== "#dashboard" && route !== "#library")) return;
+    if (!import.meta.env.DEV || !["#dashboard", "#library", "#wardrobe"].includes(route)) return;
     const controller = new AbortController();
     fetch("./api/v1/reading-totals", { signal: controller.signal })
       .then((response) => {
@@ -155,9 +156,17 @@ function Dashboard({ route }: { route: string }) {
           <h2 id="wardrobe-title">Wardrobe</h2>
           <div className="wardrobe">
             <div className="portrait">
-              <span className="bookworm" role="img"
-                aria-label={`${wormColor} bookworm${wearingVest ? " wearing the Traveler Vest" : ""}`}
-                style={{ backgroundPosition: `${wormColors[wormColor].position} ${wearingVest ? "100%" : "0%"}` }} />
+              <div className="reading-room">
+                <div className="room-books" aria-hidden="true">
+                  {Array.from({ length: Math.min(roomBooks, 28) }, (_, index) => (
+                    <span key={index} />
+                  ))}
+                </div>
+                <span className="bookworm" role="img"
+                  aria-label={`${wormColor} bookworm${wearingVest ? " wearing the Traveler Vest" : ""}`}
+                  style={{ backgroundPosition: `${wormColors[wormColor].position} ${wearingVest ? "100%" : "0%"}` }} />
+              </div>
+              <p className="room-caption">{roomBooks} {roomBooks === 1 ? "book" : "books"} finished</p>
             </div>
             <div className="items">
               <fieldset className="item worm-colors">
