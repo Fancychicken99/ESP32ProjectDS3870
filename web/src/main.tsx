@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import sample from "../../docs/examples/reading-sync.json";
+import { Friends } from "./Friends";
 import "./styles.css";
 
 const palette: Record<string, string> = {
@@ -9,36 +10,17 @@ const palette: Record<string, string> = {
   T: "#62b8a5", b: "#52332d",
 };
 
-const adventurer = [
-  "......xxxx......",
-  ".....xHHhhx.....",
-  "....xHHHhhhx....",
-  "...xHHhhhhsx....",
-  "...xhhssxsx.....",
-  "....xsssssxx....",
-  ".....xsssx......",
-  "....xxwwxxx.....",
-  "...xsxwwxdxx....",
-  "...xxxwwxdxsx...",
-  "....xxbgbxxx....",
-  ".....xdddx......",
-  ".....xdxdx......",
-  "....xbdxbdx.....",
-  "....xbb.xbbx....",
-  "...xxxxx.xxxx...",
-];
+const wormColors = {
+  Moss: { swatch: "#91bf5e", position: "0%" },
+  Peach: { swatch: "#ec927a", position: "50%" },
+  Lavender: { swatch: "#b49ae6", position: "100%" },
+};
+type WormColor = keyof typeof wormColors;
 
-const cloaked = [
-  ...adventurer.slice(0, 7),
-  "....xTTTttx.....",
-  "...xTTTgtttx....",
-  "...xTtwwtttx....",
-  "..xTtxbgbtttx...",
-  "..xtxxdddxttx...",
-  "..xt.xdxdx.ttx..",
-  "..xxxbdxbdxxxx..",
-  ...adventurer.slice(14),
-];
+function loadWormColor(): WormColor {
+  const saved = localStorage.getItem("rsvp-worm-color");
+  return saved === "Peach" || saved === "Lavender" ? saved : "Moss";
+}
 
 const lantern = [
   "...gg...",
@@ -51,12 +33,14 @@ const lantern = [
   "........",
 ];
 
-function Sprite({ rows, label }: { rows: string[]; label: string }) {
+function Sprite({ rows, label, colors = palette }: {
+  rows: string[]; label: string; colors?: Record<string, string>;
+}) {
   return (
     <span className="sprite" role="img" aria-label={label}
       style={{ gridTemplateColumns: `repeat(${rows[0].length}, 1fr)` }}>
       {rows.flatMap((row) => [...row]).map((pixel, index) => (
-        <span key={index} style={{ backgroundColor: palette[pixel] }} />
+        <span key={index} style={{ backgroundColor: colors[pixel] }} />
       ))}
     </span>
   );
@@ -66,6 +50,19 @@ const minuteFormat = new Intl.NumberFormat("en", {
   style: "unit",
   unit: "minute",
   maximumFractionDigits: 1,
+});
+
+const leaderboardMetrics = {
+  streak: "Reading streak",
+  books: "Books completed",
+  longest: "Longest session",
+};
+type LeaderboardMetric = keyof typeof leaderboardMetrics;
+const daysFormat = new Intl.NumberFormat("en", {
+  style: "unit",
+  unit: "day",
+  unitDisplay: "long",
+  maximumSignificantDigits: 3,
 });
 
 type ReadingTotals = {
@@ -82,14 +79,23 @@ function Dashboard({ route }: { route: string }) {
   const finishedBooks = Number(finished);
   const sessionDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
     .format(new Date(session.startedAt));
-  const [equipped, setEquipped] = useState(false);
-  const [metric, setMetric] = useState<"books" | "time">("books");
+  const [wormColor, setWormColor] = useState(loadWormColor);
+  // Keep the original storage key so existing gear selections carry over.
+  const [equipped, setEquipped] = useState(() => localStorage.getItem("rsvp-worm-cloak") === "true");
+  const [metric, setMetric] = useState<LeaderboardMetric>("streak");
   const [optedIn, setOptedIn] = useState(false);
   const [savedTotals, setSavedTotals] = useState<ReadingTotals | null>();
   const overview = route === "#dashboard";
+  const wearingVest = equipped && finished;
+  const roomBooks = savedTotals?.finishedBooks ?? finishedBooks;
 
   useEffect(() => {
-    if (!import.meta.env.DEV || (route !== "#dashboard" && route !== "#library")) return;
+    localStorage.setItem("rsvp-worm-color", wormColor);
+    localStorage.setItem("rsvp-worm-cloak", String(equipped));
+  }, [wormColor, equipped]);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || !["#dashboard", "#library", "#wardrobe"].includes(route)) return;
     const controller = new AbortController();
     fetch("./api/v1/reading-totals", { signal: controller.signal })
       .then((response) => {
@@ -104,9 +110,10 @@ function Dashboard({ route }: { route: string }) {
   }, [route]);
 
   const readers = [
-    { name: "Maple", books: 6, time: 45 },
-    { name: "Juniper", books: 3, time: 68 },
-    ...(optedIn ? [{ name: "You", books: finishedBooks, time: activeMinutes }] : []),
+    { name: "Maple", streak: 6, books: 6, longest: 2700 / 86400 },
+    { name: "Juniper", streak: 3, books: 3, longest: 4080 / 86400 },
+    ...(optedIn ? [{ name: "You", streak: 1, books: finishedBooks,
+      longest: session.activeReadingSeconds / 86400 }] : []),
   ].sort((left, right) => right[metric] - left[metric]);
 
   return (
@@ -119,6 +126,7 @@ function Dashboard({ route }: { route: string }) {
           <a href="#library" aria-current={route === "#library" ? "page" : undefined}>Library</a>
           <a href="#wardrobe" aria-current={route === "#wardrobe" ? "page" : undefined}>Wardrobe</a>
           <a href="#rankings" aria-current={route === "#rankings" ? "page" : undefined}>Rankings</a>
+          <a href="#friends" aria-current={route === "#friends" ? "page" : undefined}>Friends</a>
           <a href="#account">Account &amp; sync</a>
         </nav>
       </header>
@@ -164,16 +172,36 @@ function Dashboard({ route }: { route: string }) {
           <h2 id="wardrobe-title">Wardrobe</h2>
           <div className="wardrobe">
             <div className="portrait">
-              <Sprite rows={equipped ? cloaked : adventurer}
-                label={equipped ? "Avatar wearing the Traveler Cloak" : "Base avatar"} />
+              <div className="reading-room">
+                <div className="room-books" aria-hidden="true">
+                  {Array.from({ length: Math.min(roomBooks, 28) }, (_, index) => (
+                    <span key={index} />
+                  ))}
+                </div>
+                <span className="bookworm" role="img"
+                  aria-label={`${wormColor} bookworm${wearingVest ? " wearing the Traveler Vest" : ""}`}
+                  style={{ backgroundPosition: `${wormColors[wormColor].position} ${wearingVest ? "100%" : "0%"}` }} />
+              </div>
+              <p className="room-caption">{roomBooks} {roomBooks === 1 ? "book" : "books"} finished</p>
             </div>
             <div className="items">
+              <fieldset className="item worm-colors">
+                <legend>Worm color</legend>
+                {(["Moss", "Peach", "Lavender"] as const).map((color) => (
+                  <label key={color}>
+                    <input type="radio" name="worm-color" value={color}
+                      checked={wormColor === color} onChange={() => setWormColor(color)} />
+                    <span className="color-chip" style={{ background: wormColors[color].swatch }} aria-hidden="true" />
+                    {color}
+                  </label>
+                ))}
+              </fieldset>
               <div className="item">
-                <h3>Traveler Cloak</h3>
+                <h3>Traveler Vest</h3>
                 {finished ? (
                   <button type="button" aria-pressed={equipped}
                     onClick={() => setEquipped(!equipped)}>
-                    {equipped ? "Remove cloak" : "Equip cloak"}
+                    {equipped ? "Remove vest" : "Equip vest"}
                   </button>
                 ) : <p>Finish your first book</p>}
               </div>
@@ -190,16 +218,16 @@ function Dashboard({ route }: { route: string }) {
           <div className="rankings">
             <p className="sample">Demo rankings</p>
             <div className="metrics" aria-label="Ranking metric" role="group">
-              <button type="button" aria-pressed={metric === "books"}
-                onClick={() => setMetric("books")}>Books finished</button>
-              <button type="button" aria-pressed={metric === "time"}
-                onClick={() => setMetric("time")}>Active time</button>
+              {(Object.keys(leaderboardMetrics) as LeaderboardMetric[]).map((key) => (
+                <button key={key} type="button" aria-pressed={metric === key}
+                  onClick={() => setMetric(key)}>{leaderboardMetrics[key]}</button>
+              ))}
             </div>
             <ol className="scores">
               {readers.map((reader, index) => (
                 <li key={reader.name} className={reader.name === "You" ? "you" : undefined}>
                   <span>{index + 1}</span><span>{reader.name}</span>
-                  <strong>{metric === "books" ? reader.books : minuteFormat.format(reader.time)}</strong>
+                  <strong>{metric === "books" ? reader.books : daysFormat.format(reader[metric])}</strong>
                 </li>
               ))}
             </ol>
@@ -210,6 +238,7 @@ function Dashboard({ route }: { route: string }) {
             </label>
           </div>
         </section>
+        <Friends hidden={route !== "#friends"} />
       </div>
     </main>
   );
@@ -357,7 +386,7 @@ function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  const dashboardOpen = ["#dashboard", "#library", "#wardrobe", "#rankings"].includes(route);
+  const dashboardOpen = ["#dashboard", "#library", "#wardrobe", "#rankings", "#friends"].includes(route);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route]);
