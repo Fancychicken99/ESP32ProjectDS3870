@@ -128,6 +128,40 @@ Confirm course requirements before selecting hosting or accounts.
   keep credentials server-side, and ask before sending the user's document.
   Preserve the local import and preview workflow.
 
+## Accessibility requirements
+
+- Target [WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/) on the web. Use
+  [WCAG2ICT](https://www.w3.org/TR/wcag2ict/) to apply relevant criteria to the
+  mobile app and reader interfaces. Treat these as design and test targets.
+  State what was tested before making any conformance claim.
+- Build accessible defaults. Meet applicable text and control contrast
+  requirements, label controls and status changes, and convey state with text
+  or shape as well as color. Use clear focus and selection indicators, large
+  touch targets, and plain-language error messages.
+- **ESP32 reader.** Plan adjustable pace, font, size, spacing, and context
+  intensity. Offer high-contrast palettes, a focus marker that works without
+  color, optional context lines, and a manual or static reading mode. Preserve
+  pause and position when changing a profile. Keep the XP meter legible with
+  a text label and numeric progress, a static style, and a clear sync prompt.
+  Avoid flashing and keep the meter out of the reading area. Make these controls
+  available in the accessible phone app.
+- **Mobile.** Support TalkBack and system text scaling, and validate VoiceOver
+  when iOS is available. Keep playback, library, onboarding, document preview,
+  and sync usable without gestures or color alone. Provide a plain-text
+  reading view suitable for assistive technology and explore optional
+  text-to-speech. Let readers reduce or disable bookworm motion and access its
+  dialogue as text. Announce meaningful results without announcing every word
+  or progress tick.
+- **Web.** Use semantic controls, keyboard navigation, visible and unobscured
+  focus, and responsive reflow at high zoom. Provide text or table equivalents
+  for charts and rankings. Respect reduced-motion preferences, and make account
+  forms usable with password managers and paste.
+- For affected features, verify the main task with accessibility settings in
+  use. Check the web with keyboard, screen reader, zoom, reduced motion, and
+  contrast tests. Check the phone with TalkBack and large system text.
+  Verify reader profiles, pause and resume, and XP legibility on the physical
+  display. Record untested devices or paths in the handoff.
+
 ## Build and validation
 
 Check tool availability in the current environment. Prior Windows tools were
