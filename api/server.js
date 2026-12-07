@@ -174,9 +174,10 @@ createServer(async (request, response) => {
             SELECT book_id FROM reading_completions WHERE reader_id = ?
             UNION
             SELECT book_id FROM phone_finished_books WHERE reader_id = ?
-          ) AS completed) AS finished_books
+          ) AS completed) AS finished_books,
+          (SELECT COALESCE(SUM(active_reading_seconds), 0) FROM phone_finished_books WHERE reader_id = ?) AS completed_seconds
          FROM reading_sessions WHERE reader_id = ?`,
-        [readerId, readerId, readerId],
+        [readerId, readerId, readerId, readerId],
       );
       const recentHandoffs = await pool.query(
         `SELECT book_id AS id, title, active_reading_seconds AS activeReadingSeconds
@@ -188,6 +189,7 @@ createServer(async (request, response) => {
         sessions: Number(totals.sessions),
         finishedBooks: Number(totals.finished_books),
         activeReadingSeconds: Number(totals.active_seconds),
+        completedReadingSeconds: Number(totals.completed_seconds),
         recentHandoffs,
       });
       return;

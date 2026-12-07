@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { readingApi } from "./account";
 
-const metrics = { streak: "Reading streak", books: "Books completed", longestSeconds: "Longest session" };
+const metrics = { activeSeconds: "Reading time", books: "Books completed", longestSeconds: "Longest session" };
 type Metric = keyof typeof metrics;
-type Entry = { username: string; streak: number; books: number; longestSeconds: number | null };
+type Entry = { username: string; activeSeconds: number; books: number; longestSeconds: number | null };
 type Leaderboard = { profile: string | null; optedIn: boolean; entries: Entry[] };
 const hours = new Intl.NumberFormat("en", { style: "unit", unit: "hour", maximumSignificantDigits: 3 });
 
 export function Rankings({ signedIn }: { signedIn: boolean }) {
-  const [metric, setMetric] = useState<Metric>("streak");
+  const [metric, setMetric] = useState<Metric>("activeSeconds");
   const [data, setData] = useState<Leaderboard>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,8 +50,7 @@ export function Rankings({ signedIn }: { signedIn: boolean }) {
           <ol className="scores">{entries.map((reader, index) => (
             <li key={reader.username}>
               <span>{index + 1}</span><span>@{reader.username}</span>
-              <strong>{metric === "longestSeconds" ? hours.format((reader.longestSeconds ?? 0) / 3600)
-                : metric === "streak" ? `${reader.streak} ${reader.streak === 1 ? "day" : "days"}` : reader.books}</strong>
+              <strong>{metric === "books" ? reader.books : hours.format((reader[metric] ?? 0) / 3600)}</strong>
             </li>
           ))}</ol>
           {data.profile ? <label className="opt-in">Show me on the leaderboard

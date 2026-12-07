@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 
 public final class ReadingRoomActivity extends Activity {
+    static final String OUTFIT_EXTRA = "companion_outfit";
     private static final int BOOKS_PER_SHELF = 24;
     private static final String MOTION_SETTING = "room_reduced_motion";
     private static final int INK = 0xfff4e5c4;
@@ -250,6 +251,12 @@ public final class ReadingRoomActivity extends Activity {
             super(ReadingRoomActivity.this);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             paint.setFilterBitmap(false);
+            int outfit = getIntent().getIntExtra(OUTFIT_EXTRA, 0);
+            int requiredBooks = outfit == 1 ? 1 : outfit == 2 ? 5 : outfit == 3 ? 10 : 0;
+            if (books.size() >= requiredBooks && outfit >= 1 && outfit <= 3) {
+                int column = outfit == 2 ? 2 : outfit == 3 ? 1 : 0;
+                frame.offset(column * frame.width(), frame.height());
+            }
         }
 
         @Override protected void onMeasure(int widthSpec, int heightSpec) {

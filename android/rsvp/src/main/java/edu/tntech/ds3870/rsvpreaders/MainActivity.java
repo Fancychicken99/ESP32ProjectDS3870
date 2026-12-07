@@ -92,7 +92,8 @@ public class MainActivity extends Activity{
  profileStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  c=card(p,"04  COMPANION");
  b=btn("Open Bookworm’s reading room");c.addView(b);
- b.setOnClickListener(v -> startActivity(new Intent(this, ReadingRoomActivity.class)));
+ b.setOnClickListener(v -> startActivity(new Intent(this, ReadingRoomActivity.class)
+     .putExtra(ReadingRoomActivity.OUTFIT_EXTRA, prefs().getInt("outfit", 0))));
  txt(c,"Choose an outfit. Earn gear by reading.",14,MUTED,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer — finish 1 book","Cozy night — finish 5 books","Golden star — finish 10 books"}));c.addView(outfit);companionProgress=txt(c,"",14,GOLD,true);b=btn("Equip outfit");c.addView(b);b.setOnClickListener(v->equipSelectedOutfit());
  companionStats=txt(c,"",14,INK,false);companionStats.setPadding(0,dp(12),0,0);
  txt(c,"ACHIEVEMENTS",12,GOLD,true).setPadding(0,dp(12),0,dp(4));companionAchievements=txt(c,"",13,MUTED,false);

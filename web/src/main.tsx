@@ -48,6 +48,7 @@ type ReadingTotals = {
   sessions: number;
   finishedBooks: number;
   activeReadingSeconds: number;
+  completedReadingSeconds?: number;
   recentHandoffs?: FinishedTitle[];
 };
 
@@ -96,7 +97,8 @@ function Dashboard({ route, signedIn }: { route: string; signedIn: boolean }) {
         </section>}
         {(overview || route === "#wardrobe") && <section className="panel" aria-labelledby="wardrobe-title">
           <h2 id="wardrobe-title">Bookworm’s reading room</h2>
-          <ReadingRoom count={totals?.finishedBooks} titles={totals?.recentHandoffs ?? []} />
+          <ReadingRoom count={totals?.finishedBooks} completedSeconds={totals?.completedReadingSeconds}
+            titles={totals?.recentHandoffs ?? []} />
         </section>}
         {(overview || route === "#rankings") && <Rankings signedIn={signedIn} />}
         {route === "#friends" && <Friends signedIn={signedIn} />}
@@ -152,7 +154,10 @@ function Landing() {
   const [pace, setPace] = useState(() => Number(localStorage.getItem("rsvp-reader-pace") ?? 300));
   const [font, setFont] = useState(() => localStorage.getItem("rsvp-reader-font") ?? "Open Sans");
   const [size, setSize] = useState(() => (localStorage.getItem("rsvp-reader-size") ?? "Medium") as keyof typeof readerSizes);
-  const [color, setColor] = useState(() => (localStorage.getItem("rsvp-reader-focus") ?? "Red") as keyof typeof readerColors);
+  const [color, setColor] = useState(() => {
+    const saved = localStorage.getItem("rsvp-reader-focus") ?? "";
+    return /^#[0-9a-f]{6}$/i.test(saved) ? saved : readerColors.Red;
+  });
   const finished = position === demoWords.length;
   const word = demoWords[position] ?? "Finished";
 
@@ -189,7 +194,7 @@ function Landing() {
           <div className="demo-body">
             <div className="reader-screen">
               <Sprite rows={lantern} label="Pixel lantern" />
-              <FocusWord word={word} focusColor={readerColors[color]} style={{
+              <FocusWord word={word} focusColor={color} style={{
                 fontFamily: `"${font}", ${font === "Gelasio" || font === "Tinos" ? "serif" : "sans-serif"}`,
                 fontSize: `min(${readerSizes[size] ?? readerSizes.Medium}, 9vw)`,
               }} />
@@ -216,9 +221,11 @@ function Landing() {
                 <label>Text size <select value={size} onChange={(event) => setSize(event.target.value as typeof size)}>
                   {Object.keys(readerSizes).map((name) => <option key={name}>{name}</option>)}
                 </select></label>
-                <label>Focus letter color <select value={color} onChange={(event) => setColor(event.target.value as typeof color)}>
-                  {Object.keys(readerColors).map((name) => <option key={name}>{name}</option>)}
-                </select></label>
+                <label>Focus letter color <input type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label>
+                {Object.entries(readerColors).map(([name, value]) => (
+                  <button key={name} type="button" aria-pressed={value === color}
+                    onClick={() => setColor(value)}>{name}</button>
+                ))}
               </div>
             </fieldset>
             <p className="demo-hint">Start at a comfortable pace. Move the slider while the passage plays to feel how the timing changes.</p>

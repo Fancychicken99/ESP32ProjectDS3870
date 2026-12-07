@@ -19,25 +19,19 @@ export async function community(pool, readerId, route, method, query, body, Requ
     const rows = await pool.query(`
       WITH ranked_readers AS (
         SELECT r.reader_id, n.username FROM leaderboard_opt_ins r JOIN reader_usernames n USING(reader_id)
-      ), reading_dates AS (
-        SELECT DISTINCT s.reader_id, DATE(s.started_at) AS reading_day
-        FROM reading_sessions s JOIN ranked_readers r USING(reader_id)
-        WHERE s.active_reading_seconds > 0 AND s.started_at < UTC_DATE() + INTERVAL 1 DAY
-      ), runs AS (
-        SELECT reader_id, reading_day,
-          TO_DAYS(reading_day) - ROW_NUMBER() OVER (PARTITION BY reader_id ORDER BY reading_day) AS run_id
-        FROM reading_dates
-      ), streaks AS (
-        SELECT reader_id, COUNT(*) AS streak FROM runs GROUP BY reader_id, run_id
-        HAVING MAX(reading_day) >= UTC_DATE() - INTERVAL 1 DAY
       ), completed AS (
         SELECT reader_id, book_id FROM reading_completions
         UNION SELECT reader_id, book_id FROM ${finishedTable}
       )
-      SELECT r.username, COALESCE(k.streak, 0) AS streak,
+      SELECT r.username,
         (SELECT COUNT(*) FROM completed c WHERE c.reader_id = r.reader_id) AS books,
+        (SELECT COALESCE(SUM(s.active_reading_seconds), 0) FROM reading_sessions s WHERE s.reader_id = r.reader_id)
+          + (SELECT COALESCE(SUM(f.active_reading_seconds), 0) FROM ${finishedTable} f
+             WHERE f.reader_id = r.reader_id AND NOT EXISTS (
+               SELECT 1 FROM reading_sessions s WHERE s.reader_id = f.reader_id AND s.book_id = f.book_id
+             )) AS active_seconds,
         (SELECT MAX(s.active_reading_seconds) FROM reading_sessions s WHERE s.reader_id = r.reader_id) AS longest
-      FROM ranked_readers r LEFT JOIN streaks k USING(reader_id)`);
+      FROM ranked_readers r`);
     const [profile] = await pool.query(
       `SELECT n.username, o.reader_id IS NOT NULL AS opted_in
        FROM reader_usernames n LEFT JOIN leaderboard_opt_ins o USING(reader_id) WHERE n.reader_id = ?`, [readerId]);
@@ -45,7 +39,7 @@ export async function community(pool, readerId, route, method, query, body, Requ
       profile: profile?.username ?? null,
       optedIn: Boolean(profile?.opted_in),
       entries: rows.map((row) => ({
-        username: row.username, streak: Number(row.streak), books: Number(row.books),
+        username: row.username, activeSeconds: Number(row.active_seconds), books: Number(row.books),
         longestSeconds: row.longest === null ? null : Number(row.longest),
       })),
     };
