@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import sample from "../../docs/examples/reading-sync.json";
+import { Friends } from "./Friends";
 import "./styles.css";
 
 const palette: Record<string, string> = {
@@ -51,6 +52,19 @@ const minuteFormat = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
 });
 
+const leaderboardMetrics = {
+  streak: "Reading streak",
+  books: "Books completed",
+  longest: "Longest session",
+};
+type LeaderboardMetric = keyof typeof leaderboardMetrics;
+const daysFormat = new Intl.NumberFormat("en", {
+  style: "unit",
+  unit: "day",
+  unitDisplay: "long",
+  maximumSignificantDigits: 3,
+});
+
 type ReadingTotals = {
   sessions: number;
   finishedBooks: number;
@@ -68,7 +82,7 @@ function Dashboard({ route }: { route: string }) {
   const [wormColor, setWormColor] = useState(loadWormColor);
   // Keep the original storage key so existing gear selections carry over.
   const [equipped, setEquipped] = useState(() => localStorage.getItem("rsvp-worm-cloak") === "true");
-  const [metric, setMetric] = useState<"books" | "time">("books");
+  const [metric, setMetric] = useState<LeaderboardMetric>("streak");
   const [optedIn, setOptedIn] = useState(false);
   const [savedTotals, setSavedTotals] = useState<ReadingTotals | null>();
   const overview = route === "#dashboard";
@@ -96,9 +110,10 @@ function Dashboard({ route }: { route: string }) {
   }, [route]);
 
   const readers = [
-    { name: "Maple", books: 6, time: 45 },
-    { name: "Juniper", books: 3, time: 68 },
-    ...(optedIn ? [{ name: "You", books: finishedBooks, time: activeMinutes }] : []),
+    { name: "Maple", streak: 6, books: 6, longest: 2700 / 86400 },
+    { name: "Juniper", streak: 3, books: 3, longest: 4080 / 86400 },
+    ...(optedIn ? [{ name: "You", streak: 1, books: finishedBooks,
+      longest: session.activeReadingSeconds / 86400 }] : []),
   ].sort((left, right) => right[metric] - left[metric]);
 
   return (
@@ -111,6 +126,7 @@ function Dashboard({ route }: { route: string }) {
           <a href="#library" aria-current={route === "#library" ? "page" : undefined}>Library</a>
           <a href="#wardrobe" aria-current={route === "#wardrobe" ? "page" : undefined}>Wardrobe</a>
           <a href="#rankings" aria-current={route === "#rankings" ? "page" : undefined}>Rankings</a>
+          <a href="#friends" aria-current={route === "#friends" ? "page" : undefined}>Friends</a>
           <a href="#account">Account &amp; sync</a>
         </nav>
       </header>
@@ -202,16 +218,16 @@ function Dashboard({ route }: { route: string }) {
           <div className="rankings">
             <p className="sample">Demo rankings</p>
             <div className="metrics" aria-label="Ranking metric" role="group">
-              <button type="button" aria-pressed={metric === "books"}
-                onClick={() => setMetric("books")}>Books finished</button>
-              <button type="button" aria-pressed={metric === "time"}
-                onClick={() => setMetric("time")}>Active time</button>
+              {(Object.keys(leaderboardMetrics) as LeaderboardMetric[]).map((key) => (
+                <button key={key} type="button" aria-pressed={metric === key}
+                  onClick={() => setMetric(key)}>{leaderboardMetrics[key]}</button>
+              ))}
             </div>
             <ol className="scores">
               {readers.map((reader, index) => (
                 <li key={reader.name} className={reader.name === "You" ? "you" : undefined}>
                   <span>{index + 1}</span><span>{reader.name}</span>
-                  <strong>{metric === "books" ? reader.books : minuteFormat.format(reader.time)}</strong>
+                  <strong>{metric === "books" ? reader.books : daysFormat.format(reader[metric])}</strong>
                 </li>
               ))}
             </ol>
@@ -222,6 +238,7 @@ function Dashboard({ route }: { route: string }) {
             </label>
           </div>
         </section>
+        <Friends hidden={route !== "#friends"} />
       </div>
     </main>
   );
@@ -369,7 +386,7 @@ function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  const dashboardOpen = ["#dashboard", "#library", "#wardrobe", "#rankings"].includes(route);
+  const dashboardOpen = ["#dashboard", "#library", "#wardrobe", "#rankings", "#friends"].includes(route);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route]);
