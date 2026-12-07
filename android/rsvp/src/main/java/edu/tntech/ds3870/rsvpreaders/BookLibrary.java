@@ -97,7 +97,7 @@ final class BookLibrary {
         return book;
     }
 
-    private static String contentId(byte[] bytes) {
+    static String contentId(byte[] bytes) {
         try {
             StringBuilder id = new StringBuilder(64);
             for (byte value : MessageDigest.getInstance("SHA-256").digest(bytes)) {

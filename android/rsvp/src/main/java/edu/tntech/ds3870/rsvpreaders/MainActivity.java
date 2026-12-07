@@ -322,14 +322,15 @@ public class MainActivity extends Activity{
      BookLibrary.Entry saved = library.importBook(new ByteArrayInputStream(bytes), label);
      if (i == 0) first = saved;
     }
+    if (count > 1) finishedBooks.rememberDocument(title, document);
     BookLibrary.Entry selected = first;
     runOnUiThread(() -> {
      if (isFinishing() || isDestroyed()) return;
      selectBook(selected);
      finishDocumentImport("Saved to library.");
     });
-   } catch (IOException error) {
-    runOnUiThread(() -> finishDocumentImport("Could not save every part. Retry to finish importing."));
+   } catch (IOException | android.database.SQLException error) {
+    runOnUiThread(() -> finishDocumentImport("Could not finish saving the book. Retry the import."));
    }
   });
  }
@@ -447,11 +448,11 @@ public class MainActivity extends Activity{
 
  void finishCompletionSync() {
   if (receivedCompletions == 0) {
-   finishPlaybackCommand("No new finished books.");
+   finishPlaybackCommand("No new reading records.");
   } else if (receivedCompletions == 1) {
-   finishPlaybackCommand("One new finished book saved.");
+   finishPlaybackCommand("One new reading record saved.");
   } else {
-   finishPlaybackCommand(receivedCompletions + " new finished books saved.");
+   finishPlaybackCommand(receivedCompletions + " new reading records saved.");
   }
  }
 

@@ -133,8 +133,11 @@ resume position, so a sudden shutdown can lose time since the last checkpoint.
 The ESP32 keeps up to eight records in a fixed 112-byte NVS queue. If it is full,
 the reader tells you the latest completion was not saved. Playback remains
 available. The phone saves records durably before acknowledging them and
-counts each distinct uploaded text once. A multi-part import counts each part
-separately in this version. A reread does not add another finished-book entry.
+counts each distinct uploaded text once. For a multipart document imported
+with this version, **View finished books** shows one entry under the original
+title after all its parts are complete. It adds their active reading times.
+Reimport an older multipart document to group existing matching completion
+records. A reread does not add another finished-book entry.
 
 Read `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a6` for a 14-byte record. It contains
 version `01`, status (`00` unavailable, `01` record, `02` empty), then the
@@ -146,6 +149,9 @@ Write version `01`, checksum, and byte length with response to
 For the group test, finish one short upload, sync it, and verify its title
 and active time in **View finished books**. Sync or finish the same upload
 again and confirm the phone still shows one entry.
+For a multipart document, finish and sync only its first part and verify the
+whole book is absent. Finish and sync the remaining parts and verify it appears
+once under the original title.
 
 ### Document import
 

@@ -117,7 +117,8 @@ Confirm course requirements before selecting hosting or accounts.
   acknowledging it. Preserve retry safety and the versioned BLE format
   documented in the README. The reader also has a bounded completion queue
   and the Android app stores distinct finished uploads before acknowledging
-  them. Multiple reading sessions, multipart book grouping, and web sync
+  them. The phone groups new multipart imports into one finished book once
+  every distinct part is finished. Multiple reading sessions and web sync
   remain open.
 
 ## Planned mobile experience
