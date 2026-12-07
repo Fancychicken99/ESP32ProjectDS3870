@@ -117,6 +117,27 @@ void displayBegin() {
 #endif
 }
 
+void displayXp(uint16_t pending, uint16_t capacity) {
+#ifdef RSVP_DISPLAY_CONFIGURED
+  constexpr int segments = 10;
+  const int width = screen.width();
+  const int segmentWidth = (width - 16) / segments;
+  screen.fillRect(0, 0, width, 34, ST77XX_BLACK);
+  screen.setTextSize(1);
+  screen.setTextColor(ST77XX_WHITE);
+  screen.setCursor(8, 6);
+  screen.printf("XP %u/%u%s", pending, capacity,
+                pending == capacity ? "  Sync to level up" : "");
+  for (int i = 0; i < segments; ++i) {
+    const int x = 8 + i * segmentWidth;
+    screen.drawRoundRect(x, 18, segmentWidth - 2, 10, 2, 0x7bef);
+    if (uint32_t(pending) * segments >= uint32_t(capacity) * (i + 1)) {
+      screen.fillRoundRect(x + 1, 19, segmentWidth - 4, 8, 2, 0x07df);
+    }
+  }
+#endif
+}
+
 void displayMessage(const char *title, const char *detail) {
   Serial.printf("%s | %s\n", title, detail);
 #ifdef RSVP_DISPLAY_CONFIGURED

@@ -4,6 +4,7 @@ public class MainActivity extends Activity{
  static final int PICK=10,BLE=11,RED=0xffe34b5f; BluetoothAdapter a;BluetoothLeScanner scanner;BluetoothGatt gatt;boolean scanning;Map<String,BluetoothDevice> found=new LinkedHashMap<>();LinearLayout devices;TextView connection,bookLabel,paceLabel;SeekBar pace;Spinner outfit;LinearLayout swatches;int focusColor=RED;
  final BookUpload upload = new BookUpload();
  BookLibrary library;
+ XpLedger xpLedger;
  BookLibrary.Entry selectedBook;
  Button chooseBook;
  Button readBook;
@@ -14,16 +15,21 @@ public class MainActivity extends Activity{
  TextView uploadStatus;
  static final UUID CONTROL = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2");
  static final UUID STORAGE = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a3");
+ static final UUID XP_BATCH = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a4");
+ static final UUID XP_ACK = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a5");
  LinearLayout playbackButtons;
  TextView playbackStatus;
  TextView profileStatus;
  TextView commandStatus;
  TextView storageStatus;
  Button checkStorage;
+ Button syncXp;
+ TextView xpStatus, xpTotal;
  Spinner fontPicker, sizePicker;
  Button applyProfile;
  BluetoothGattCharacteristic control;
  BluetoothGattCharacteristic storage;
+ BluetoothGattCharacteristic xpBatch, xpAck;
  boolean controlBusy;
  final Handler controlHandler = new Handler(Looper.getMainLooper());
  final Runnable controlTimeout = () -> {
@@ -33,7 +39,7 @@ public class MainActivity extends Activity{
   target.setText("No response from reader. Reconnect before retrying.");
  };
  android.content.SharedPreferences prefs(){return getPreferences(0);}int dp(float n){return(int)(n*getResources().getDisplayMetrics().density+.5f);}
- @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff101827);getWindow().setNavigationBarColor(0xff101827);BluetoothManager m=getSystemService(BluetoothManager.class);a=m==null?null:m.getAdapter();library=new BookLibrary(getFilesDir());build();restore();restoreLibrary();}
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff101827);getWindow().setNavigationBarColor(0xff101827);BluetoothManager m=getSystemService(BluetoothManager.class);a=m==null?null:m.getAdapter();library=new BookLibrary(getFilesDir());xpLedger=new XpLedger(this);build();restore();restoreLibrary();}
  TextView txt(LinearLayout p,String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,Typeface.BOLD);p.addView(t);return t;}
  Button btn(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);return b;}
  LinearLayout card(LinearLayout p,String title){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(14),dp(16),dp(14));GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(dp(14));c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(14),0,0);p.addView(c,lp);TextView h=txt(c,title,11,0xff557099,true);h.setPadding(0,0,0,dp(8));return c;}
@@ -78,7 +84,15 @@ public class MainActivity extends Activity{
  profileStatus = txt(c, "Your selections are saved on this phone.", 13, 0xff53627a, false);
  profileStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  c=card(p,"04  COMPANION");txt(c,"Choose an outfit.",14,0xff53627a,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer","Cozy night","Golden star"}));c.addView(outfit);b=btn("Save companion outfit");c.addView(b);b.setOnClickListener(v->{prefs().edit().putInt("outfit",outfit.getSelectedItemPosition()).apply();Toast.makeText(this,"Outfit saved",0).show();});
- c=card(p,"05  SYNC");txt(c,"No completed sessions saved.",14,0xff53627a,false);txt(c,"Completion sync awaits reader BLE format.",13,0xff8a5b23,false);}
+ c=card(p,"05  CHECK IN");
+ xpTotal=txt(c,"",16,0xff16243a,true);
+ updateXpTotal();
+ syncXp=btn("Sync reading XP");c.addView(syncXp);
+ syncXp.setOnClickListener(v -> syncReadingXp());
+ xpStatus=txt(c,"Connect to start a check-in.",13,0xff53627a,false);
+ xpStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+ updateReaderButtons();
+ }
  void addFocusSwatches(LinearLayout parent) {
   swatches = new LinearLayout(this);
   String[] names = {"Red", "Blue", "Green", "Purple"};
@@ -340,7 +354,9 @@ public class MainActivity extends Activity{
   gatt = null;
   control = null;
   storage = null;
+  xpBatch = xpAck = null;
   storageStatus.setText("Connect to check reader storage.");
+  xpStatus.setText("Connect to start a check-in.");
   controlBusy = false;
   commandStatus = null;
   controlHandler.removeCallbacks(controlTimeout);
@@ -366,6 +382,52 @@ public class MainActivity extends Activity{
   }
   if (applyProfile != null) applyProfile.setEnabled(idle && control != null);
   checkStorage.setEnabled(idle && storage != null);
+  if (syncXp != null) syncXp.setEnabled(idle && xpBatch != null && xpAck != null);
+ }
+
+ void updateXpTotal() {
+  try {
+   long points = xpLedger.total();
+   xpTotal.setText("Level " + (1 + points / 120) + " · " + points + " XP");
+  } catch (android.database.SQLException error) {
+   xpTotal.setText("Saved XP unavailable.");
+  }
+ }
+
+ void syncReadingXp() {
+  if (gatt == null || xpBatch == null || xpAck == null || controlBusy || upload.busy()) return;
+  commandStatus = xpStatus;
+  controlBusy = true;
+  updateReaderButtons();
+  xpStatus.setText("Checking pending XP…");
+  if (gatt.readCharacteristic(xpBatch)) {
+   controlHandler.postDelayed(controlTimeout, 8000);
+  } else {
+   finishPlaybackCommand("Could not start the XP check-in. Try reconnecting.");
+  }
+ }
+
+ void receiveXpBatch(byte[] value, int status) {
+  XpBatch batch = status == BluetoothGatt.GATT_SUCCESS ? XpBatch.parse(value) : null;
+  if (batch == null) {
+   finishPlaybackCommand("Could not read pending XP.");
+  } else if (batch.points == 0) {
+   finishPlaybackCommand("No pending XP to sync.");
+  } else {
+   try {
+    xpLedger.save(batch);
+   } catch (android.database.SQLException error) {
+    finishPlaybackCommand("Could not save XP on the phone. The reader kept it.");
+    return;
+   }
+   updateXpTotal();
+   if (BookUpload.writeWithResponse(gatt, xpAck, batch.acknowledgement())) {
+    controlHandler.removeCallbacks(controlTimeout);
+    controlHandler.postDelayed(controlTimeout, 8000);
+   } else {
+    finishPlaybackCommand("XP saved on phone. Retry to clear the reader's batch.");
+   }
+  }
  }
 
  void readStorage() {
@@ -422,7 +484,12 @@ public class MainActivity extends Activity{
  }
 
  void readReaderResponse(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value, int status) {
-  if (g == gatt && controlBusy && commandStatus == storageStatus && STORAGE.equals(c.getUuid())) {
+  if (g == gatt && controlBusy && commandStatus == xpStatus && XP_BATCH.equals(c.getUuid())) {
+   receiveXpBatch(value, status);
+  } else if (g == gatt && controlBusy && commandStatus == xpStatus && XP_ACK.equals(c.getUuid())) {
+   finishPlaybackCommand(status == BluetoothGatt.GATT_SUCCESS && value.length == 1 && value[0] == 1
+       ? "Check-in complete." : "XP saved on phone. Retry to confirm with the reader.");
+  } else if (g == gatt && controlBusy && commandStatus == storageStatus && STORAGE.equals(c.getUuid())) {
    finishPlaybackCommand(storageMessage(value, status));
   } else if (g == gatt && controlBusy && commandStatus != storageStatus && CONTROL.equals(c.getUuid())) {
    boolean accepted = status == BluetoothGatt.GATT_SUCCESS
@@ -477,6 +544,10 @@ public class MainActivity extends Activity{
     BluetoothGattService service = ready ? g.getService(BookUpload.SERVICE) : null;
     control = service == null ? null : service.getCharacteristic(CONTROL);
     storage = service == null ? null : service.getCharacteristic(STORAGE);
+    xpBatch = service == null ? null : service.getCharacteristic(XP_BATCH);
+    xpAck = service == null ? null : service.getCharacteristic(XP_ACK);
+    xpStatus.setText(xpBatch == null || xpAck == null ? "XP sync needs newer reader firmware."
+        : "Sync to add reading XP to this phone.");
     storageStatus.setText(storage == null ? "Storage reporting needs newer reader firmware."
         : "Tap Check reader storage for the latest reading.");
     playbackStatus.setText(control == null ? "Playback controls need newer reader firmware."
@@ -489,7 +560,11 @@ public class MainActivity extends Activity{
   }
   @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
    runOnUiThread(() -> {
-    if (g == gatt && controlBusy && CONTROL.equals(c.getUuid())) {
+    if (g == gatt && controlBusy && commandStatus == xpStatus && XP_ACK.equals(c.getUuid())) {
+     if (status != BluetoothGatt.GATT_SUCCESS || !g.readCharacteristic(c)) {
+      finishPlaybackCommand("XP saved on phone. Retry to confirm with the reader.");
+     }
+    } else if (g == gatt && controlBusy && CONTROL.equals(c.getUuid())) {
      if (status != BluetoothGatt.GATT_SUCCESS || !g.readCharacteristic(c)) {
       finishPlaybackCommand("Could not verify the playback command. Try reconnecting.");
      }
@@ -508,5 +583,5 @@ public class MainActivity extends Activity{
   }
  };
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] x){super.onRequestPermissionsResult(r,p,x);if(r==BLE){if(allowed())scan();else Toast.makeText(this,"Bluetooth permission required",1).show();}}
- @Override protected void onDestroy(){documentWorker.shutdownNow();closeReader();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
+ @Override protected void onDestroy(){documentWorker.shutdownNow();closeReader();xpLedger.close();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
 }

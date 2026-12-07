@@ -99,6 +99,29 @@ playback session alone. To verify, turn on TalkBack and increase Android's
 font size, then select a saved book, open the text, navigate through several
 sections, and close it.
 
+### Sync reading XP
+
+The segmented display meter earns one pending XP per second of active
+playback, up to 120. Reading can continue when it says **Sync to level up**.
+The phone's **Sync reading XP** button saves the batch in its local ledger
+before acknowledging it to the reader. Every 120 saved XP advances the
+local level. Retrying a check-in will not award the same batch twice.
+XP earned after the batch was sealed remains for the next check-in.
+This milestone tracks XP. Session and completion sync are separate work.
+
+The reader persists the pending handoff in a fixed 16-byte NVS record.
+Reading characteristic `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a4` seals a batch
+and returns 16 bytes. The version and status bytes precede the device ID
+(uint64), batch sequence (uint32), and XP (uint16), all little-endian.
+Version and successful status are `01`. An XP amount of zero needs no
+acknowledgment. Write version `01`, the device ID, and the sequence with
+response to `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a5`, then read its status.
+`01` confirms acknowledgment, including retries. `04` means rejected.
+
+To test with the group, play until the meter rises, pause, then sync from
+the phone. Confirm the phone's XP increases and the reader's meter clears.
+Sync again and verify the same points are only counted once.
+
 ### Document import
 
 Conversion runs on the phone. Preview the extracted text and size before

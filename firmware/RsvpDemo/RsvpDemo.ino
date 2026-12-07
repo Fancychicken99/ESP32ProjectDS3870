@@ -5,18 +5,25 @@
 
 #include "ReaderDisplay.h"
 #include "ReaderStore.h"
+#include "ReaderXp.h"
 
 constexpr char kName[] = "DS3870 Reader";
 constexpr char kService[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a0";
 constexpr char kUpload[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a1";
 constexpr char kControl[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2";
 constexpr char kStorage[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a3";
+constexpr char kXpBatch[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a4";
+constexpr char kXpAck[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a5";
 constexpr uint8_t kReady = 3;
 constexpr uint8_t kRejected = 4;
 constexpr uint32_t kCheckpointInterval = 15000;
 
 Book incoming, pending, reading;
 ReaderStore store;
+ReaderXp xp;
+uint16_t shownXp = UINT16_MAX;
+uint32_t lastXpTick = 0;
+uint32_t lastXpCheckpoint = 0;
 SemaphoreHandle_t bookMutex;
 QueueHandle_t commands;
 bool bookAvailable = false;  // Guarded by bookMutex and remains true until reset.
@@ -191,16 +198,52 @@ class StorageCallbacks : public BLECharacteristicCallbacks {
   }
 };
 
+class XpBatchCallbacks : public BLECharacteristicCallbacks {
+  void onRead(BLECharacteristic *characteristic) override {
+    uint8_t response[16] = {1};
+    uint16_t amount = 0;
+    xSemaphoreTake(bookMutex, portMAX_DELAY);
+    if (xp.snapshot(amount)) {
+      response[1] = 1;
+      writeUint32(response + 2, static_cast<uint32_t>(xp.device()));
+      writeUint32(response + 6, static_cast<uint32_t>(xp.device() >> 32));
+      writeUint32(response + 10, xp.sequence());
+      response[14] = static_cast<uint8_t>(amount);
+      response[15] = static_cast<uint8_t>(amount >> 8);
+    }
+    xSemaphoreGive(bookMutex);
+    characteristic->setValue(response, sizeof(response));
+  }
+};
+
+class XpAckCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) override {
+    const String value = characteristic->getValue();
+    uint8_t status = kRejected;
+    if (value.length() == 13 && value[0] == 1) {
+      const auto *bytes = reinterpret_cast<const uint8_t *>(value.c_str());
+      const uint64_t device = readUint32(bytes + 1) | (uint64_t(readUint32(bytes + 5)) << 32);
+      xSemaphoreTake(bookMutex, portMAX_DELAY);
+      if (xp.acknowledge(device, readUint32(bytes + 9))) status = 1;
+      xSemaphoreGive(bookMutex);
+    }
+    characteristic->setValue(&status, 1);
+  }
+};
+
 UploadCallbacks uploadCallbacks;
 ReaderCallbacks readerCallbacks;
 ControlCallbacks controlCallbacks;
 StorageCallbacks storageCallbacks;
+XpBatchCallbacks xpBatchCallbacks;
+XpAckCallbacks xpAckCallbacks;
 
 void drawCurrentWord();
 
 void showStoryBoundary() {
   displayMessage(reversed ? "Start of story" : "Story finished",
                  "Tap Reverse, then Play, or Restart");
+  shownXp = UINT16_MAX;
 }
 
 void setup() {
@@ -231,6 +274,7 @@ void setup() {
     displayMessage("Reader storage unavailable", "Uploads will reset on power loss");
   }
 
+  xp.begin();
   BLEDevice::init(kName);
   auto *server = BLEDevice::createServer();
   server->setCallbacks(&readerCallbacks);
@@ -246,12 +290,19 @@ void setup() {
   control->setValue(&status, 1);
   auto *storage = service->createCharacteristic(kStorage, BLECharacteristic::PROPERTY_READ);
   storage->setCallbacks(&storageCallbacks);
+  auto *batch = service->createCharacteristic(kXpBatch, BLECharacteristic::PROPERTY_READ);
+  batch->setCallbacks(&xpBatchCallbacks);
+  auto *ack = service->createCharacteristic(
+      kXpAck, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_READ);
+  ack->setCallbacks(&xpAckCallbacks);
+  ack->setValue(&status, 1);
   service->start();
   auto *advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(kService);
   advertising->setScanResponse(true);
   advertising->start();
   Serial.println("RSVP BLE ready");
+  lastXpTick = lastXpCheckpoint = millis();
 }
 
 void drawCurrentWord() {
@@ -314,7 +365,11 @@ void loop() {
   }
   Command batch[8];
   size_t count = 0;
+  const uint32_t now = millis();
   xSemaphoreTake(bookMutex, portMAX_DELAY);
+  if (playing && shownEnd) xp.accrue(now - lastXpTick);
+  lastXpTick = now;
+  const uint16_t pendingXp = xp.pending();
   Book next = pending;
   pending = {};
   while (count < sizeof(batch) / sizeof(batch[0]) &&
@@ -334,7 +389,6 @@ void loop() {
                   static_cast<unsigned>(reading.size), reading.wpm);
   }
 
-  const uint32_t now = millis();
   bool savePosition = false;
   for (size_t i = 0; i < count; ++i) {
     applyCommand(batch[i], now);
@@ -364,6 +418,16 @@ void loop() {
   if (savePosition) {
     checkpoint();
     lastCheckpointAt = now;
+  }
+  if (savePosition || now - lastXpCheckpoint >= kCheckpointInterval) {
+    xSemaphoreTake(bookMutex, portMAX_DELAY);
+    xp.checkpoint();
+    xSemaphoreGive(bookMutex);
+    lastXpCheckpoint = now;
+  }
+  if (xp.available() && shownXp != pendingXp) {
+    displayXp(pendingXp, ReaderXp::capacity);
+    shownXp = pendingXp;
   }
   delay(5);
 }
