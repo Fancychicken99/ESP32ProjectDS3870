@@ -88,16 +88,34 @@ Confirm course requirements before selecting hosting or accounts.
 
 - Keep the companion, its bookshelf, and its reading corner in the phone app.
   Keep companion artwork, outfits, and dialogue off the ESP32 to save space.
+  Plan a dedicated library screen where the bookworm moves and talks and each
+  distinct finished book adds one visible spine. Use synced completion IDs
+  so retries cannot add extra spines.
 - Keep device storage focused on reading and handoff. Budget separately for
   book files, resume settings, and queued progress. Measure the available
   filesystem space under the actual partition layout before choosing limits.
   The demo's 128 KiB upload limit is a PSRAM limit, not a flash storage budget.
-- Explore a bounded progress meter presented as an XP bar. When full, earning
-  more companion levels waits for a successful handoff to the phone. The
-  purpose is to encourage regular syncs and keep handoff payloads small.
-- Before implementing the cap, decide what reading activity still gets recorded
-  when the meter is full, how it refills, and how failed handoffs and retries
-  preserve pending progress without granting duplicate rewards.
+- Plan an ESP32 storage view in the phone app. Report the reader's measured
+  used and free persistent storage and check the converted book size before
+  upload. Show when the reported storage was last checked.
+- Plan a bounded pending handoff file and an XP bar. The device must enforce
+  a maximum serialized file size independently of XP. When the bar is full,
+  pause additional XP earning until sync while keeping reading and resume
+  available. Clear only the acknowledged batch after the phone saves it
+  durably, then start a new batch and reset the meter. Use stable batch IDs
+  so retries cannot award rewards or add to stats twice. Decide which totals
+  and completions to retain at capacity before implementing the cap.
+
+## Planned mobile experience
+
+- Keep account creation simple. Use clear field labels and errors, mask
+  passwords by default, and provide a show or hide control. Avoid forcing
+  a fixed format on free-form usernames and email addresses.
+- Explore on-phone conversion of PDF, EPUB, and DOCX to the reader's plain-text
+  format. Preserve reading order, show a preview and resulting size, and
+  report unsupported files clearly. A PDF with scanned pages needs OCR,
+  while text-based PDFs can use text extraction. Keep conversion and companion
+  content off the reader.
 
 ## Build and validation
 
