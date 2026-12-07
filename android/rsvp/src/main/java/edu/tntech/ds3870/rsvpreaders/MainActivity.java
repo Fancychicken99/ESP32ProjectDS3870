@@ -6,6 +6,7 @@ public class MainActivity extends Activity{
  BookLibrary library;
  BookLibrary.Entry selectedBook;
  Button chooseBook;
+ Button readBook;
  Button importBook;
  final java.util.concurrent.ExecutorService documentWorker =
      java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -38,12 +39,16 @@ public class MainActivity extends Activity{
  chooseBook=btn("Choose from library");
  c.addView(chooseBook);
  chooseBook.setOnClickListener(v -> showLibrary());
+ readBook=btn("Read on phone");
+ c.addView(readBook);
+ readBook.setOnClickListener(v -> readOnPhone());
  importBook=btn("Import a document");c.addView(importBook);importBook.setOnClickListener(v->pick());
  sendBook=btn("Upload to reader");
  c.addView(sendBook);
  sendBook.setEnabled(false);
  sendBook.setOnClickListener(v -> sendSelectedBook());
  uploadStatus=txt(c,"Choose a book and connect to the reader.",13,0xff53627a,false);
+ uploadStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  playbackButtons = new LinearLayout(this);
  addPlaybackButton("Play", 1);
  addPlaybackButton("Pause", 2);
@@ -51,6 +56,7 @@ public class MainActivity extends Activity{
  addPlaybackButton("Reverse", 5);
  c.addView(playbackButtons);
  playbackStatus = txt(c, "Connect to use playback controls.", 13, 0xff53627a, false);
+ playbackStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  updateReaderButtons();
  c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
  txt(c,"Focus letter color",14,0xff53627a,true);
@@ -62,6 +68,7 @@ public class MainActivity extends Activity{
  applyProfile.setOnClickListener(v -> sendReaderCommand(currentProfile().controlPacket(), profileStatus));
  c.addView(applyProfile);
  profileStatus = txt(c, "Your selections are saved on this phone.", 13, 0xff53627a, false);
+ profileStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  c=card(p,"04  COMPANION");txt(c,"Choose an outfit.",14,0xff53627a,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer","Cozy night","Golden star"}));c.addView(outfit);b=btn("Save companion outfit");c.addView(b);b.setOnClickListener(v->{prefs().edit().putInt("outfit",outfit.getSelectedItemPosition()).apply();Toast.makeText(this,"Outfit saved",0).show();});
  c=card(p,"05  SYNC");txt(c,"No completed sessions saved.",14,0xff53627a,false);txt(c,"Completion sync awaits reader BLE format.",13,0xff8a5b23,false);}
  void addFocusSwatches(LinearLayout parent) {
@@ -179,6 +186,44 @@ public class MainActivity extends Activity{
        dialog.dismiss();
       })
       .setNegativeButton("Cancel", null)
+      .show();
+ }
+
+ void readOnPhone() {
+  if (selectedBook == null) return;
+  String text;
+  try {
+   text = new String(java.nio.file.Files.readAllBytes(selectedBook.file.toPath()),
+       java.nio.charset.StandardCharsets.UTF_8);
+  } catch (IOException error) {
+   uploadStatus.setText("Could not open the saved book.");
+   return;
+  }
+
+  ScrollView scroll = new ScrollView(this);
+  LinearLayout body = new LinearLayout(this);
+  body.setOrientation(LinearLayout.VERTICAL);
+  body.setPadding(dp(24), dp(8), dp(24), dp(16));
+  scroll.addView(body);
+  for (int start = 0; start < text.length(); ) {
+   int end = Math.min(start + 1200, text.length());
+   if (end < text.length()) {
+    // Bound the size of each TalkBack reading stop while preserving the text.
+    int split = text.lastIndexOf('\n', end - 1);
+    if (split < start + 600) split = text.lastIndexOf(' ', end - 1);
+    if (split >= start + 600) end = split + 1;
+    if (Character.isHighSurrogate(text.charAt(end - 1))) end--;
+   }
+   TextView section = txt(body, text.substring(start, end), 18, Color.BLACK, false);
+   section.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+   section.setLineSpacing(dp(4), 1f);
+   section.setPadding(0, 0, 0, dp(12));
+   start = end;
+  }
+  new android.app.AlertDialog.Builder(this)
+      .setTitle(selectedBook.title)
+      .setView(scroll)
+      .setPositiveButton("Close", null)
       .show();
  }
 
@@ -305,6 +350,7 @@ public class MainActivity extends Activity{
  void updateReaderButtons() {
   boolean idle = gatt != null && !controlBusy && !upload.busy();
   sendBook.setEnabled(idle && selectedBook != null && BookUpload.find(gatt) != null);
+  readBook.setEnabled(selectedBook != null);
   for (int i = 0; i < playbackButtons.getChildCount(); i++) {
    playbackButtons.getChildAt(i).setEnabled(idle && control != null);
   }

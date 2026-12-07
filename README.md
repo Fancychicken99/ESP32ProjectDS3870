@@ -71,6 +71,13 @@ and switch between them using **Choose from library**. Reimporting the same
 file contents should leave one entry. The app also brings a previously saved
 story into the library when it upgrades from the single-book demo.
 
+Select a saved book and tap **Read on phone** for a static, scrollable text
+view that works offline. It uses Android's system text size and presents
+long text to TalkBack in shorter sections. It leaves the current ESP32
+playback session alone. To verify, turn on TalkBack and increase Android's
+font size, then select a saved book, open the text, navigate through several
+sections, and close it.
+
 ### Document import
 
 Conversion runs on the phone. Preview the extracted text and size before
