@@ -9,6 +9,7 @@ constexpr uint32_t kChecksumStart = 0x811c9dc5;
 struct Book {
   char *bytes = nullptr;
   size_t size = 0;
+  uint32_t checksum = 0;
   uint16_t wpm = 300;
   uint8_t red = 227;
   uint8_t green = 75;
@@ -22,6 +23,7 @@ struct ResumePoint {
   uint32_t end = 0;
   bool reversed = false;
   bool finished = false;
+  uint32_t activeSeconds = 0;
 };
 
 class ReaderStore {
@@ -44,7 +46,7 @@ class ReaderStore {
     uint8_t slot = 0;
     uint8_t red = 0, green = 0, blue = 0, font = 0, size = 0;
     uint8_t flags = 0;
-    uint8_t reserved[3]{};
+    uint8_t activeSeconds[3]{};
   };
   static_assert(sizeof(Record) == 32, "Save record layout changed");
 

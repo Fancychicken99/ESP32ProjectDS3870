@@ -77,6 +77,7 @@ bool ReaderStore::load(Book &book, ResumePoint &resume) {
   }
   book.bytes = bytes;
   book.size = record_.length;
+  book.checksum = record_.checksum;
   book.wpm = constrain(record_.wpm, 100, 700);
   book.red = record_.red;
   book.green = record_.green;
@@ -84,6 +85,8 @@ bool ReaderStore::load(Book &book, ResumePoint &resume) {
   if (record_.font < 5) book.font = record_.font;
   if (record_.size < 3) book.textSize = record_.size;
   resume.reversed = bool(record_.flags & 1);
+  resume.activeSeconds = uint32_t(record_.activeSeconds[0])
+      | (uint32_t(record_.activeSeconds[1]) << 8) | (uint32_t(record_.activeSeconds[2]) << 16);
   if (record_.start < record_.end && record_.end <= record_.length) {
     resume.start = record_.start;
     resume.end = record_.end;
@@ -127,6 +130,7 @@ bool ReaderStore::checkpoint(const Book &book, const ResumePoint &resume) {
   next.start = resume.start;
   next.end = resume.end;
   next.flags = (resume.reversed ? 1 : 0) | (resume.finished ? 2 : 0);
+  for (int i = 0; i < 3; ++i) next.activeSeconds[i] = resume.activeSeconds >> (i * 8);
   setProfile(next, book);
   return memcmp(&record_, &next, sizeof(next)) == 0 || save(next);
 }

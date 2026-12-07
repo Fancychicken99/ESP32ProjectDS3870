@@ -107,7 +107,7 @@ The phone's **Sync reading XP** button saves the batch in its local ledger
 before acknowledging it to the reader. Every 120 saved XP advances the
 local level. Retrying a check-in will not award the same batch twice.
 XP earned after the batch was sealed remains for the next check-in.
-This milestone tracks XP. Session and completion sync are separate work.
+Session history and repeat-reading totals are separate from XP.
 
 The reader persists the pending handoff in a fixed 16-byte NVS record.
 Reading characteristic `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a4` seals a batch
@@ -121,6 +121,31 @@ response to `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a5`, then read its status.
 To test with the group, play until the meter rises, pause, then sync from
 the phone. Confirm the phone's XP increases and the reader's meter clears.
 Sync again and verify the same points are only counted once.
+
+### Sync finished books
+
+When forward playback reaches the end, the reader records the uploaded
+text's checksum, byte length, and active playback seconds. The phone lists
+saved completions under **View finished books** after you tap **Sync finished
+books**. Paused time is excluded. The reader checkpoints active time with the
+resume position, so a sudden shutdown can lose time since the last checkpoint.
+
+The ESP32 keeps up to eight records in a fixed 112-byte NVS queue. If it is full,
+the reader tells you the latest completion was not saved. Playback remains
+available. The phone saves records durably before acknowledging them and
+counts each distinct uploaded text once. A multi-part import counts each part
+separately in this version. A reread does not add another finished-book entry.
+
+Read `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a6` for a 14-byte record. It contains
+version `01`, status (`00` unavailable, `01` record, `02` empty), then the
+checksum, byte length, and active seconds as little-endian uint32 values.
+Write version `01`, checksum, and byte length with response to
+`ac4a9f3c-6c4a-4f33-aaae-b650f17d63a7`, then read its one-byte status
+(`01` acknowledged, `04` rejected). Repeat until the queue is empty.
+
+For the group test, finish one short upload, sync it, and verify its title
+and active time in **View finished books**. Sync or finish the same upload
+again and confirm the phone still shows one entry.
 
 ### Document import
 

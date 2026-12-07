@@ -4,6 +4,7 @@
 #include <esp_heap_caps.h>
 
 #include "ReaderDisplay.h"
+#include "ReaderCompletions.h"
 #include "ReaderStore.h"
 #include "ReaderXp.h"
 
@@ -14,6 +15,8 @@ constexpr char kControl[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2";
 constexpr char kStorage[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a3";
 constexpr char kXpBatch[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a4";
 constexpr char kXpAck[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a5";
+constexpr char kCompletion[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a6";
+constexpr char kCompletionAck[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a7";
 constexpr uint8_t kReady = 3;
 constexpr uint8_t kRejected = 4;
 constexpr uint32_t kCheckpointInterval = 15000;
@@ -21,9 +24,11 @@ constexpr uint32_t kCheckpointInterval = 15000;
 Book incoming, pending, reading;
 ReaderStore store;
 ReaderXp xp;
+ReaderCompletions completions;
 uint16_t shownXp = UINT16_MAX;
 uint32_t lastXpTick = 0;
 uint32_t lastXpCheckpoint = 0;
+uint64_t activeMillis = 0;
 SemaphoreHandle_t bookMutex;
 QueueHandle_t commands;
 bool bookAvailable = false;  // Guarded by bookMutex and remains true until reset.
@@ -111,6 +116,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
         }
       }
       if (hasText) {
+        incoming.checksum = checksum;
         xSemaphoreTake(bookMutex, portMAX_DELAY);
         if (!store.available() || store.replace(incoming, checksum)) {
           free(pending.bytes);
@@ -231,12 +237,42 @@ class XpAckCallbacks : public BLECharacteristicCallbacks {
   }
 };
 
+class CompletionCallbacks : public BLECharacteristicCallbacks {
+  void onRead(BLECharacteristic *characteristic) override {
+    uint8_t response[14] = {1};
+    xSemaphoreTake(bookMutex, portMAX_DELAY);
+    const Completion record = completions.first();
+    if (completions.available()) response[1] = record.bytes ? 1 : 2;
+    xSemaphoreGive(bookMutex);
+    writeUint32(response + 2, record.checksum);
+    writeUint32(response + 6, record.bytes);
+    writeUint32(response + 10, record.activeSeconds);
+    characteristic->setValue(response, sizeof(response));
+  }
+};
+
+class CompletionAckCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) override {
+    const String value = characteristic->getValue();
+    uint8_t status = kRejected;
+    if (value.length() == 9 && value[0] == 1) {
+      const auto *bytes = reinterpret_cast<const uint8_t *>(value.c_str());
+      xSemaphoreTake(bookMutex, portMAX_DELAY);
+      if (completions.acknowledge(readUint32(bytes + 1), readUint32(bytes + 5))) status = 1;
+      xSemaphoreGive(bookMutex);
+    }
+    characteristic->setValue(&status, 1);
+  }
+};
+
 UploadCallbacks uploadCallbacks;
 ReaderCallbacks readerCallbacks;
 ControlCallbacks controlCallbacks;
 StorageCallbacks storageCallbacks;
 XpBatchCallbacks xpBatchCallbacks;
 XpAckCallbacks xpAckCallbacks;
+CompletionCallbacks completionCallbacks;
+CompletionAckCallbacks completionAckCallbacks;
 
 void drawCurrentWord();
 
@@ -265,6 +301,7 @@ void setup() {
       cursor = shownEnd = saved.end;
       reversed = saved.reversed;
       finished = saved.finished;
+      activeMillis = uint64_t(saved.activeSeconds) * 1000;
       if (finished) showStoryBoundary();
       else if (shownEnd) drawCurrentWord();
       else displayMessage("Saved book ready", "Tap Play on your phone");
@@ -275,10 +312,11 @@ void setup() {
   }
 
   xp.begin();
+  completions.begin();
   BLEDevice::init(kName);
   auto *server = BLEDevice::createServer();
   server->setCallbacks(&readerCallbacks);
-  auto *service = server->createService(kService);
+  auto *service = server->createService(BLEUUID(kService), 24);
   auto *upload = service->createCharacteristic(
       kUpload, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_READ);
   upload->setCallbacks(&uploadCallbacks);
@@ -296,6 +334,12 @@ void setup() {
       kXpAck, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_READ);
   ack->setCallbacks(&xpAckCallbacks);
   ack->setValue(&status, 1);
+  auto *finishedBook = service->createCharacteristic(kCompletion, BLECharacteristic::PROPERTY_READ);
+  finishedBook->setCallbacks(&completionCallbacks);
+  auto *finishedAck = service->createCharacteristic(
+      kCompletionAck, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_READ);
+  finishedAck->setCallbacks(&completionAckCallbacks);
+  finishedAck->setValue(&status, 1);
   service->start();
   auto *advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(kService);
@@ -310,12 +354,16 @@ void drawCurrentWord() {
               reading.red, reading.green, reading.blue, reading.font, reading.textSize);
 }
 
+uint32_t activeSeconds() {
+  return static_cast<uint32_t>(std::min<uint64_t>(activeMillis / 1000, 0xffffff));
+}
+
 void checkpoint() {
   if (!reading.bytes || !store.available()) return;
   xSemaphoreTake(bookMutex, portMAX_DELAY);
   // A pending upload has already selected a different book on disk.
   if (!pending.bytes && !store.checkpoint(reading, {static_cast<uint32_t>(shownStart),
-          static_cast<uint32_t>(shownEnd), reversed, finished})) {
+          static_cast<uint32_t>(shownEnd), reversed, finished, activeSeconds()})) {
     Serial.println("Could not save the reader position.");
   }
   xSemaphoreGive(bookMutex);
@@ -334,6 +382,7 @@ void applyCommand(const Command &command, uint32_t now) {
       break;
     case Action::Restart:
       cursor = shownStart = shownEnd = 0;
+      activeMillis = 0;
       reversed = finished = false;
       playing = true;
       nextWordAt = now;
@@ -367,7 +416,11 @@ void loop() {
   size_t count = 0;
   const uint32_t now = millis();
   xSemaphoreTake(bookMutex, portMAX_DELAY);
-  if (playing && shownEnd) xp.accrue(now - lastXpTick);
+  if (playing && shownEnd) {
+    const uint32_t elapsed = now - lastXpTick;
+    xp.accrue(elapsed);
+    activeMillis += elapsed;
+  }
   lastXpTick = now;
   const uint16_t pendingXp = xp.pending();
   Book next = pending;
@@ -381,6 +434,7 @@ void loop() {
     free(reading.bytes);
     reading = next;
     cursor = shownStart = shownEnd = 0;
+    activeMillis = 0;
     reversed = finished = false;
     playing = true;
     nextWordAt = millis();
@@ -405,6 +459,15 @@ void loop() {
       finished = true;
       cursor = shownEnd;
       showStoryBoundary();
+      if (!reversed && shownEnd) {
+        xSemaphoreTake(bookMutex, portMAX_DELAY);
+        const bool saved = completions.enqueue(
+            {reading.checksum, static_cast<uint32_t>(reading.size), activeSeconds()});
+        xSemaphoreGive(bookMutex);
+        if (!saved) {
+          displayMessage("Completion not saved", "Sync finished books to free space");
+        }
+      }
       savePosition = true;
     } else {
       shownStart = cursor;

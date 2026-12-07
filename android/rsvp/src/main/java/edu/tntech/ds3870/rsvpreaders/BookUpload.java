@@ -47,12 +47,16 @@ final class BookUpload {
         status = report;
         sent = 0;
         ending = false;
+        status.accept("Sending to reader…");
+        write(profile.uploadHeader(bytes.length, checksum(bytes), includeTypography));
+    }
+
+    static int checksum(byte[] bytes) {
         int checksum = 0x811c9dc5;
         for (byte value : bytes) {
             checksum = (checksum ^ (value & 255)) * 0x01000193;
         }
-        status.accept("Sending to reader…");
-        write(profile.uploadHeader(bytes.length, checksum, includeTypography));
+        return checksum;
     }
 
     private void write(byte[] bytes) {
