@@ -123,6 +123,24 @@ async function save(batch, readerId) {
   }
 }
 
+async function saveFinishedBook(body, readerId) {
+  const { bookId, title, activeReadingSeconds, receivedAt } = body ?? {};
+  const received = timestamp(receivedAt);
+  if (typeof bookId !== "string" || !recordId.test(bookId) ||
+      typeof title !== "string" || !title.trim() || [...title].length > 255 ||
+      !uint(activeReadingSeconds) || !received) {
+    throw new RequestError(400, "Invalid finished book.");
+  }
+
+  // Preserve the first completion when the phone retries or rereads the book.
+  await pool.query(
+    `INSERT INTO phone_finished_books (reader_id, book_id, title, active_reading_seconds, received_at)
+     VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE book_id = VALUES(book_id)`,
+    [readerId, bookId, title, activeReadingSeconds, received.slice(0, -1).replace("T", " ")],
+  );
+  return { bookId, status: "saved" };
+}
+
 await pool.query("SELECT 1");
 createServer(async (request, response) => {
   const send = (status, body) => {
@@ -132,8 +150,9 @@ createServer(async (request, response) => {
 
   try {
     const isSync = request.method === "POST" && request.url === "/api/v1/reading-sync";
+    const isFinishedBook = request.method === "POST" && request.url === "/api/v1/finished-books";
     const isTotals = request.method === "GET" && request.url === "/api/v1/reading-totals";
-    if (!isSync && !isTotals) {
+    if (!isSync && !isFinishedBook && !isTotals) {
       throw new RequestError(404, "Endpoint not found.");
     }
     const { readerId, status } = await resolveReader(request.headers.authorization);
@@ -142,15 +161,23 @@ createServer(async (request, response) => {
     if (isTotals) {
       const [totals] = await pool.query(
         `SELECT COUNT(*) AS sessions, COALESCE(SUM(active_reading_seconds), 0) AS active_seconds,
-          (SELECT COUNT(DISTINCT book_id) FROM reading_completions WHERE reader_id = ?) AS finished_books
+          (SELECT COUNT(*) FROM (
+            SELECT book_id FROM reading_completions WHERE reader_id = ?
+            UNION
+            SELECT book_id FROM phone_finished_books WHERE reader_id = ?
+          ) AS completed) AS finished_books
          FROM reading_sessions WHERE reader_id = ?`,
-        [readerId, readerId],
+        [readerId, readerId, readerId],
       );
       send(200, {
         sessions: Number(totals.sessions),
         finishedBooks: Number(totals.finished_books),
         activeReadingSeconds: Number(totals.active_seconds),
       });
+      return;
+    }
+    if (isFinishedBook) {
+      send(200, await saveFinishedBook(await readJson(request), readerId));
       return;
     }
     send(200, await save(await readJson(request), readerId));

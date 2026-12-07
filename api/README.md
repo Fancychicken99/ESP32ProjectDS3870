@@ -63,3 +63,11 @@ The website and Android app need to obtain tokens from the same identity provide
 4. Send the token as `Authorization: Bearer <token>`. Use `GET /api/v1/reading-totals` to check each account's totals.
 
 The current browser preview uses the local development token through Vite. The website sign-in screen and Android sign-in still need to be wired to the chosen provider.
+
+## Accept finished books from Android
+
+Apply migration `006_phone_finished_books.sql` before starting this API
+version. Give the API database user `SELECT`, `INSERT`, and column-level
+`UPDATE (book_id)` on `phone_finished_books` for the idempotent write.
+Android sends the API access token to `POST /api/v1/finished-books`. See the
+[finished-book payload and acknowledgement](../docs/examples/reading-sync-api.md#finished-books-from-the-android-companion).

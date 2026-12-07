@@ -1,5 +1,29 @@
 # Reading sync API proposal
 
+## Finished books from the Android companion
+
+After applying migration `006_phone_finished_books.sql`, the authenticated
+`POST /api/v1/finished-books` endpoint accepts one completed book:
+
+```json
+{
+  "bookId": "document-content-id",
+  "title": "The Lantern Trail",
+  "activeReadingSeconds": 120,
+  "receivedAt": "2026-11-29T20:02:30Z"
+}
+```
+
+Use the same content ID on retries and for both sync endpoints if both carry
+the same book. Android should upload a multipart document once after all
+parts are complete. The received time is when the phone saved the completion.
+The API responds with `{"bookId":"document-content-id","status":"saved"}`
+after storage. Retries and rereads preserve the first record for that reader
+and book. The dashboard's finished-book count includes both upload formats.
+Phone completions do not contribute to session totals or streaks.
+
+## Reading session batches
+
 Android submits a reading batch to `POST /api/v1/reading-sync` over HTTPS. Use the [shared JSON example](reading-sync.json) as the request body for the first integration test. The phone signs in to the same RSVP account as the website and sends its access token in the `Authorization: Bearer <token>` header. The API determines the reader from the verified token.
 
 ## Successful submission
