@@ -177,6 +177,40 @@ nav a[aria-current="page"], button[aria-pressed="true"], .you { background: #3c5
   background-size: 300% 200%;
   image-rendering: pixelated;
 }
+.companion-room {
+  background: #f5efdf;
+  color: #243042;
+}
+.companion-room > p { margin: 0; }
+.companion-room .bookworm {
+  left: 16.67%;
+  bottom: 7.93%;
+  width: 15.38%;
+  animation: bookworm-walk 3.6s linear infinite alternate;
+}
+.companion-room .still .bookworm { animation: none; }
+@keyframes bookworm-walk {
+  from { left: 16.67%; }
+  to { left: 33.08%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .companion-room .bookworm { animation: none; }
+}
+.companion-spine { position: absolute; width: 3.08%; }
+.companion-spine::after {
+  content: "";
+  position: absolute;
+  inset: 0.24em 16.67% auto;
+  height: 10%;
+  background: #ead6a5;
+}
+.companion-room .metrics { align-items: center; }
+.companion-room select {
+  font: inherit;
+  color: #243042;
+  background: #fff9e9;
+  padding: 0.35rem;
+}
 .items { display: grid; gap: 0.55rem; }
 @media (min-width: 38rem) {
   .wardrobe .items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -203,6 +237,7 @@ nav a[aria-current="page"], button[aria-pressed="true"], .you { background: #3c5
 .friends { display: grid; gap: 0.85rem; padding: 0.85rem; }
 .friends .sample { margin: 0; }
 .friends-search { display: grid; gap: 0.4rem; }
+.friends-search button { justify-self: start; }
 .friends-search input {
   width: min(100%, 24rem);
   padding: 0.45rem 0.6rem;

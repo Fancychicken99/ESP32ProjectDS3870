@@ -7,7 +7,11 @@ pnpm install --dir web --frozen-lockfile
 pnpm --dir web dev
 ```
 
-Open the local URL printed by Vite. Try the RSVP demo on the landing page, then select **Open dashboard**. The dashboard uses the [shared reading sync example](../docs/examples/reading-sync.json). It should show *The Lantern Trail* at 100%, marked **Finished**, with **2 min active reading**.
+Open the local URL printed by Vite. The landing-page reader is interactive.
+The dashboard, shelf, leaderboard, and Friends page use signed-in account data.
+Set `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, and `VITE_AUTH0_AUDIENCE`
+to the public dashboard application settings before building for GCP.
+The web origin must serve the signed-in API under `/api/v1/`.
 
 Run the TypeScript check and production build with:
 
@@ -15,8 +19,9 @@ Run the TypeScript check and production build with:
 pnpm --dir web build
 ```
 
-## Publish the demo on GitHub Pages
+## Publish on GCP
 
-Add `docs/examples/`, `web/`, and `.github/workflows/deploy-pages.yml` to the team repository. After the changes reach the default branch, a maintainer can select **GitHub Actions** under **Settings → Pages → Build and deployment → Source**.
-
-Open **Actions → Deploy dashboard to GitHub Pages → Run workflow** and select the default branch. The successful deployment displays the public URL. The workflow builds the dashboard from the shared sample and publishes `web/dist/`. The demo uses sample data and does not require MariaDB credentials.
+Deploy the authenticated reading and community API before publishing `web/dist/`.
+Apply the username, friendship, and leaderboard opt-in migrations to the
+target database. For each new table, give the API account only the operations
+it uses. Community endpoints require an existing Auth0-to-reader mapping.

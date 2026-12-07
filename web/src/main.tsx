@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import sample from "../../docs/examples/reading-sync.json";
+import { loadAccount, readingApi, signIn, signInAvailable, signOut } from "./account";
+import { ReadingRoom } from "./ReadingRoom";
+import type { FinishedTitle } from "./ReadingRoom";
+import { Rankings } from "./Rankings";
 import { Friends } from "./Friends";
 import "./styles.css";
 
@@ -9,18 +13,6 @@ const palette: Record<string, string> = {
   w: "#f5e4bb", d: "#304268", g: "#e9ae53", t: "#2c7777",
   T: "#62b8a5", b: "#52332d",
 };
-
-const wormColors = {
-  Moss: { swatch: "#91bf5e", position: "0%" },
-  Peach: { swatch: "#ec927a", position: "50%" },
-  Lavender: { swatch: "#b49ae6", position: "100%" },
-};
-type WormColor = keyof typeof wormColors;
-
-function loadWormColor(): WormColor {
-  const saved = localStorage.getItem("rsvp-worm-color");
-  return saved === "Peach" || saved === "Lavender" ? saved : "Moss";
-}
 
 const lantern = [
   "...gg...",
@@ -52,69 +44,27 @@ const minuteFormat = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
 });
 
-const leaderboardMetrics = {
-  streak: "Reading streak",
-  books: "Books completed",
-  longest: "Longest session",
-};
-type LeaderboardMetric = keyof typeof leaderboardMetrics;
-const daysFormat = new Intl.NumberFormat("en", {
-  style: "unit",
-  unit: "day",
-  unitDisplay: "long",
-  maximumSignificantDigits: 3,
-});
-
 type ReadingTotals = {
   sessions: number;
   finishedBooks: number;
   activeReadingSeconds: number;
+  recentHandoffs?: FinishedTitle[];
 };
 
-function Dashboard({ route }: { route: string }) {
-  const { book, session, completion } = sample;
-  const progress = Math.round((session.wordsReadThrough / book.wordCount) * 100);
-  const activeMinutes = session.activeReadingSeconds / 60;
-  const finished = completion.bookId === book.bookId;
-  const finishedBooks = Number(finished);
-  const sessionDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
-    .format(new Date(session.startedAt));
-  const [wormColor, setWormColor] = useState(loadWormColor);
-  // Keep the original storage key so existing gear selections carry over.
-  const [equipped, setEquipped] = useState(() => localStorage.getItem("rsvp-worm-cloak") === "true");
-  const [metric, setMetric] = useState<LeaderboardMetric>("streak");
-  const [optedIn, setOptedIn] = useState(false);
-  const [savedTotals, setSavedTotals] = useState<ReadingTotals | null>();
+function Dashboard({ route, signedIn }: { route: string; signedIn: boolean }) {
+  const [totals, setTotals] = useState<ReadingTotals>();
+  const [unavailable, setUnavailable] = useState(false);
   const overview = route === "#dashboard";
-  const wearingVest = equipped && finished;
-  const roomBooks = savedTotals?.finishedBooks ?? finishedBooks;
 
   useEffect(() => {
-    localStorage.setItem("rsvp-worm-color", wormColor);
-    localStorage.setItem("rsvp-worm-cloak", String(equipped));
-  }, [wormColor, equipped]);
-
-  useEffect(() => {
-    if (!import.meta.env.DEV || !["#dashboard", "#library", "#wardrobe"].includes(route)) return;
+    if (!signedIn) return;
     const controller = new AbortController();
-    fetch("./api/v1/reading-totals", { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("Reading totals unavailable");
-        return response.json();
-      })
-      .then(setSavedTotals)
-      .catch(() => {
-        if (!controller.signal.aborted) setSavedTotals(null);
+    readingApi<ReadingTotals>("reading-totals", { signal: controller.signal })
+      .then(setTotals).catch(() => {
+        if (!controller.signal.aborted) setUnavailable(true);
       });
     return () => controller.abort();
-  }, [route]);
-
-  const readers = [
-    { name: "Maple", streak: 6, books: 6, longest: 2700 / 86400 },
-    { name: "Juniper", streak: 3, books: 3, longest: 4080 / 86400 },
-    ...(optedIn ? [{ name: "You", streak: 1, books: finishedBooks,
-      longest: session.activeReadingSeconds / 86400 }] : []),
-  ].sort((left, right) => right[metric] - left[metric]);
+  }, [route, signedIn]);
 
   return (
     <main>
@@ -124,135 +74,45 @@ function Dashboard({ route }: { route: string }) {
           <a href="#">Home</a>
           <a href="#dashboard" aria-current={overview ? "page" : undefined}>Overview</a>
           <a href="#library" aria-current={route === "#library" ? "page" : undefined}>Library</a>
-          <a href="#wardrobe" aria-current={route === "#wardrobe" ? "page" : undefined}>Wardrobe</a>
+          <a href="#wardrobe" aria-current={route === "#wardrobe" ? "page" : undefined}>Companion</a>
           <a href="#rankings" aria-current={route === "#rankings" ? "page" : undefined}>Rankings</a>
           <a href="#friends" aria-current={route === "#friends" ? "page" : undefined}>Friends</a>
           <a href="#account">Account &amp; sync</a>
         </nav>
       </header>
       <div className={overview ? "dashboard" : "dashboard dashboard-section"}>
-        <section className="panel library" id="library" aria-labelledby="library-title"
-          hidden={!overview && route !== "#library"}>
+        {(overview || route === "#library") && <section className="panel library" aria-labelledby="library-title">
           <h2 id="library-title">Library</h2>
-          <article className="book">
-            <div className="cover"><Sprite rows={lantern} label="Pixel lantern book cover" /></div>
-            <div className="book-details">
-              <h3>{book.title}</h3>
-              <div className="progress-row">
-                <div className="progress" role="progressbar" aria-label="Reading progress"
-                  aria-valuenow={progress}>
-                  <span style={{ width: `${progress}%` }} />
-                </div>
-                <span>{progress}%</span>
-              </div>
-              <p><strong>{finished ? "Finished" : "In progress"}</strong>{" "}
-                <span>{minuteFormat.format(activeMinutes)} active reading</span></p>
-            </div>
-          </article>
           <div className="reading-log">
-            <h3>Reading totals</h3>
-            <p className="sample" role="status">
-              {savedTotals ? "Synced reading data" : !import.meta.env.DEV ? "Sample data"
-                : savedTotals === undefined ? "Checking local database…" : "Sample data · Local API unavailable"}
-            </p>
-            <dl className="stat-grid" aria-label="Reading totals">
-              <div><dt>Books finished</dt><dd>{savedTotals?.finishedBooks ?? finishedBooks}</dd></div>
-              <div><dt>Sessions</dt><dd>{savedTotals?.sessions ?? 1}</dd></div>
-              <div><dt>Active time</dt><dd>{minuteFormat.format(savedTotals ? savedTotals.activeReadingSeconds / 60 : activeMinutes)}</dd></div>
-            </dl>
-            <section className="session-card" aria-labelledby="session-title">
-              <h3 id="session-title">Sample session</h3>
-              <p><strong>{book.title}</strong> · <time dateTime={session.startedAt}>{sessionDate}</time></p>
-              <p>{minuteFormat.format(activeMinutes)} reading · {finished ? "Story completed" : "Progress saved"}</p>
-            </section>
+            {!signedIn && <p><a href="#account">Sign in</a> to view your reading.</p>}
+            {signedIn && unavailable && !totals && <p role="alert">Could not load your reading totals.</p>}
+            {signedIn && !unavailable && !totals && <p role="status">Loading your reading totals…</p>}
+            {totals && <dl className="stat-grid" aria-label="Reading totals">
+              <div><dt>Books finished</dt><dd>{totals.finishedBooks}</dd></div>
+              <div><dt>Sessions</dt><dd>{totals.sessions}</dd></div>
+              <div><dt>Active time</dt><dd>{minuteFormat.format(totals.activeReadingSeconds / 60)}</dd></div>
+            </dl>}
           </div>
-        </section>
-        <section className="panel" id="wardrobe" aria-labelledby="wardrobe-title"
-          hidden={!overview && route !== "#wardrobe"}>
-          <h2 id="wardrobe-title">Wardrobe</h2>
-          <div className="wardrobe">
-            <div className="portrait">
-              <div className="reading-room">
-                <div className="room-books" aria-hidden="true">
-                  {Array.from({ length: Math.min(roomBooks, 28) }, (_, index) => (
-                    <span key={index} />
-                  ))}
-                </div>
-                <span className="bookworm" role="img"
-                  aria-label={`${wormColor} bookworm${wearingVest ? " wearing the Traveler Vest" : ""}`}
-                  style={{ backgroundPosition: `${wormColors[wormColor].position} ${wearingVest ? "100%" : "0%"}` }} />
-              </div>
-              <p className="room-caption">{roomBooks} {roomBooks === 1 ? "book" : "books"} finished</p>
-            </div>
-            <div className="items">
-              <fieldset className="item worm-colors">
-                <legend>Worm color</legend>
-                {(["Moss", "Peach", "Lavender"] as const).map((color) => (
-                  <label key={color}>
-                    <input type="radio" name="worm-color" value={color}
-                      checked={wormColor === color} onChange={() => setWormColor(color)} />
-                    <span className="color-chip" style={{ background: wormColors[color].swatch }} aria-hidden="true" />
-                    {color}
-                  </label>
-                ))}
-              </fieldset>
-              <div className="item">
-                <h3>Traveler Vest</h3>
-                {finished ? (
-                  <button type="button" aria-pressed={equipped}
-                    onClick={() => setEquipped(!equipped)}>
-                    {equipped ? "Remove vest" : "Equip vest"}
-                  </button>
-                ) : <p>Finish your first book</p>}
-              </div>
-              <div className="item locked">
-                <h3>Star Cap</h3>
-                <p>Locked · Finish 3 books</p>
-              </div>
-            </div>
-          </div>
-        </section>
-        <section className="panel" id="rankings" aria-labelledby="rankings-title"
-          hidden={!overview && route !== "#rankings"}>
-          <h2 id="rankings-title">Leaderboard</h2>
-          <div className="rankings">
-            <p className="sample">Demo rankings</p>
-            <div className="metrics" aria-label="Ranking metric" role="group">
-              {(Object.keys(leaderboardMetrics) as LeaderboardMetric[]).map((key) => (
-                <button key={key} type="button" aria-pressed={metric === key}
-                  onClick={() => setMetric(key)}>{leaderboardMetrics[key]}</button>
-              ))}
-            </div>
-            <ol className="scores">
-              {readers.map((reader, index) => (
-                <li key={reader.name} className={reader.name === "You" ? "you" : undefined}>
-                  <span>{index + 1}</span><span>{reader.name}</span>
-                  <strong>{metric === "books" ? reader.books : daysFormat.format(reader[metric])}</strong>
-                </li>
-              ))}
-            </ol>
-            <label className="opt-in">
-              Show me in demo rankings
-              <input type="checkbox" checked={optedIn}
-                onChange={(event) => setOptedIn(event.target.checked)} />
-            </label>
-          </div>
-        </section>
-        <Friends hidden={route !== "#friends"} />
+        </section>}
+        {(overview || route === "#wardrobe") && <section className="panel" aria-labelledby="wardrobe-title">
+          <h2 id="wardrobe-title">Bookworm’s reading room</h2>
+          <ReadingRoom count={totals?.finishedBooks} titles={totals?.recentHandoffs ?? []} />
+        </section>}
+        {(overview || route === "#rankings") && <Rankings signedIn={signedIn} />}
+        {route === "#friends" && <Friends signedIn={signedIn} />}
       </div>
     </main>
   );
 }
-
 const demoWords = "At dusk the lantern flickered beside the trail and the forest slowly came to life.".split(" ");
 const openingWords = ["RSVP", "E-Reader", "Read", "one", "word", "at", "a", "time."];
 
-function FocusWord({ word }: { word: string }) {
+function FocusWord({ word, focusColor, style }: { word: string; focusColor?: string; style?: CSSProperties }) {
   const focus = Math.floor((word.length - 1) / 2);
   return (
-    <div className="demo-word" aria-label={word}>
+    <div className="demo-word" aria-label={word} style={style}>
       <span aria-hidden="true">{word.slice(0, focus)}</span>
-      <strong aria-hidden="true">{word[focus]}</strong>
+      <strong aria-hidden="true" style={{ color: focusColor }}>{word[focus]}</strong>
       <span aria-hidden="true">{word.slice(focus + 1)}</span>
     </div>
   );
@@ -282,12 +142,26 @@ function Opening({ onFinish }: { onFinish: () => void }) {
   );
 }
 
+const readerColors = { Red: "#e34b5f", Blue: "#2878e3", Green: "#16865b", Purple: "#713dc4" };
+const readerFonts = ["Arimo", "Gelasio", "Tinos", "Open Sans", "Roboto"];
+const readerSizes = { Small: "1.5rem", Medium: "2.25rem", Large: "3rem" };
+
 function Landing() {
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [pace, setPace] = useState(200);
+  const [pace, setPace] = useState(() => Number(localStorage.getItem("rsvp-reader-pace") ?? 300));
+  const [font, setFont] = useState(() => localStorage.getItem("rsvp-reader-font") ?? "Open Sans");
+  const [size, setSize] = useState(() => (localStorage.getItem("rsvp-reader-size") ?? "Medium") as keyof typeof readerSizes);
+  const [color, setColor] = useState(() => (localStorage.getItem("rsvp-reader-focus") ?? "Red") as keyof typeof readerColors);
   const finished = position === demoWords.length;
   const word = demoWords[position] ?? "Finished";
+
+  useEffect(() => {
+    localStorage.setItem("rsvp-reader-pace", String(pace));
+    localStorage.setItem("rsvp-reader-font", font);
+    localStorage.setItem("rsvp-reader-size", size);
+    localStorage.setItem("rsvp-reader-focus", color);
+  }, [pace, font, size, color]);
 
   useEffect(() => {
     if (!playing || finished) return;
@@ -315,7 +189,10 @@ function Landing() {
           <div className="demo-body">
             <div className="reader-screen">
               <Sprite rows={lantern} label="Pixel lantern" />
-              <FocusWord word={word} />
+              <FocusWord word={word} focusColor={readerColors[color]} style={{
+                fontFamily: `"${font}", ${font === "Gelasio" || font === "Tinos" ? "serif" : "sans-serif"}`,
+                fontSize: `min(${readerSizes[size] ?? readerSizes.Medium}, 9vw)`,
+              }} />
             </div>
             <div className="pace-control">
               <label htmlFor="demo-pace">Reading speed</label>
@@ -330,6 +207,20 @@ function Landing() {
                 setPlaying(finished || !playing);
               }}>{finished ? "Replay" : playing ? "Pause" : position ? "Resume" : "Start demo"}</button>
             </div>
+            <fieldset className="item">
+              <legend>Reading profile</legend>
+              <div className="metrics">
+                <label>Font <select value={font} onChange={(event) => setFont(event.target.value)}>
+                  {readerFonts.map((name) => <option key={name}>{name}</option>)}
+                </select></label>
+                <label>Text size <select value={size} onChange={(event) => setSize(event.target.value as typeof size)}>
+                  {Object.keys(readerSizes).map((name) => <option key={name}>{name}</option>)}
+                </select></label>
+                <label>Focus letter color <select value={color} onChange={(event) => setColor(event.target.value as typeof color)}>
+                  {Object.keys(readerColors).map((name) => <option key={name}>{name}</option>)}
+                </select></label>
+              </div>
+            </fieldset>
             <p className="demo-hint">Start at a comfortable pace. Move the slider while the passage plays to feel how the timing changes.</p>
           </div>
         </section>
@@ -341,13 +232,17 @@ function Landing() {
           <li><h3>Read offline</h3><p>Follow the word stream on the reader’s screen. Pause when you need a break or adjust the pace as you go.</p></li>
           <li><h3>Sync and track progress</h3><p>Sync through the phone to see reading time and finished books on the dashboard, unlock avatar gear, and join the leaderboard if you choose.</p></li>
         </ol>
-        <p className="preview-note">This web preview uses sample reading records while device sync is in development.</p>
+
       </section>
     </main>
   );
 }
 
-function Account() {
+function Account({ signedIn, authError }: { signedIn: boolean; authError: string }) {
+  const [error, setError] = useState("");
+  function authenticate(signup = false) {
+    signIn(signup)?.catch(() => setError("Could not open sign-in."));
+  }
   return (
     <main>
       <header className="masthead">
@@ -361,14 +256,15 @@ function Account() {
       <section className="panel account-panel" aria-labelledby="account-title">
         <h2 id="account-title">Account &amp; sync</h2>
         <div className="account-content">
-          <h3>Sign-in is coming soon</h3>
-          <p>Personal accounts and Android sync are in development. You can explore the sample dashboard in the meantime.</p>
-          <ol>
-            <li>Sign in to the website and Android app with the same account.</li>
-            <li>Sync your reading sessions from the Android app.</li>
-            <li>Open your dashboard to see your reading progress.</li>
-          </ol>
-          <a className="start-link" href="#dashboard">Explore the demo dashboard</a>
+          <p>Use your RSVP Reader account to view reading synced from Android.</p>
+          {signInAvailable && (signedIn
+            ? <button onClick={() => void signOut()?.catch(() => setError("Could not sign out."))}>Sign out</button>
+            : <div className="metrics">
+                <button onClick={() => authenticate()}>Sign in</button>
+                <button onClick={() => authenticate(true)}>Create account</button>
+              </div>)}
+          {!signInAvailable && <p>Sign-in is unavailable.</p>}
+          {(error || authError) && <p role="alert">{error || authError}</p>}
         </div>
       </section>
     </main>
@@ -377,6 +273,13 @@ function Account() {
 
 function App() {
   const [route, setRoute] = useState(window.location.hash);
+  const [signedIn, setSignedIn] = useState(false);
+  const [authError, setAuthError] = useState("");
+  useEffect(() => {
+    loadAccount().then((user) => setSignedIn(Boolean(user)))
+      .catch(() => setAuthError("Could not complete sign-in. Please try again."))
+      .finally(() => setRoute(window.location.hash));
+  }, []);
   const [showOpening, setShowOpening] = useState(() =>
     !window.location.hash && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
@@ -397,9 +300,9 @@ function App() {
 
   return (
     <>
-      {route === "#account" && <Account />}
+      {route === "#account" && <Account signedIn={signedIn} authError={authError} />}
       {!dashboardOpen && route !== "#account" && <Landing />}
-      <div hidden={!dashboardOpen}><Dashboard route={route} /></div>
+      {dashboardOpen && <Dashboard route={route} signedIn={signedIn} />}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import mariadb from "mariadb";
 import { createReaderResolver } from "./identity.js";
+import { community } from "./community.js";
 
 const { DB_USER, DB_PASSWORD } = process.env;
 if (!DB_USER || !DB_PASSWORD) {
@@ -149,15 +150,23 @@ createServer(async (request, response) => {
   };
 
   try {
+    const url = new URL(request.url, "http://localhost");
+    const isCommunity = (request.method === "GET" && ["/api/v1/friends", "/api/v1/leaderboard"].includes(url.pathname))
+      || (request.method === "POST" && ["/api/v1/friends", "/api/v1/friends/username", "/api/v1/leaderboard"].includes(url.pathname));
     const isSync = request.method === "POST" && request.url === "/api/v1/reading-sync";
     const isFinishedBook = request.method === "POST" && request.url === "/api/v1/finished-books";
     const isTotals = request.method === "GET" && request.url === "/api/v1/reading-totals";
-    if (!isSync && !isFinishedBook && !isTotals) {
+    if (!isSync && !isFinishedBook && !isTotals && !isCommunity) {
       throw new RequestError(404, "Endpoint not found.");
     }
     const { readerId, status } = await resolveReader(request.headers.authorization);
     if (status === 401) throw new RequestError(401, "A valid sign-in token is required.");
     if (status === 403) throw new RequestError(403, "This account is not linked to a reader.");
+    if (isCommunity) {
+      const body = request.method === "POST" ? await readJson(request) : null;
+      send(200, await community(pool, readerId, url.pathname, request.method, url.searchParams, body, RequestError));
+      return;
+    }
     if (isTotals) {
       const [totals] = await pool.query(
         `SELECT COUNT(*) AS sessions, COALESCE(SUM(active_reading_seconds), 0) AS active_seconds,
@@ -169,10 +178,17 @@ createServer(async (request, response) => {
          FROM reading_sessions WHERE reader_id = ?`,
         [readerId, readerId, readerId],
       );
+      const recentHandoffs = await pool.query(
+        `SELECT book_id AS id, title, active_reading_seconds AS activeReadingSeconds
+         FROM phone_finished_books WHERE reader_id = ?
+         ORDER BY received_at DESC, book_id DESC LIMIT 20`,
+        [readerId],
+      );
       send(200, {
         sessions: Number(totals.sessions),
         finishedBooks: Number(totals.finished_books),
         activeReadingSeconds: Number(totals.active_seconds),
+        recentHandoffs,
       });
       return;
     }
