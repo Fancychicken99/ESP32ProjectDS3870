@@ -34,6 +34,8 @@ uint32_t expectedChecksum = 0, checksum = kChecksumStart;
 size_t cursor = 0, shownStart = 0, shownEnd = 0;
 uint32_t nextWordAt = 0;
 bool playing = false;
+bool reversed = false;
+bool finished = false;
 
 uint32_t readUint32(const uint8_t *bytes) {
   return uint32_t(bytes[0]) | (uint32_t(bytes[1]) << 8) |
@@ -48,6 +50,13 @@ void clearIncoming() {
 
 bool separator(char c) {
   return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f';
+}
+
+size_t previousWordStart(size_t before) {
+  while (before > 0 && separator(reading.bytes[before - 1])) --before;
+  if (before == 0) return reading.size;
+  while (before > 0 && !separator(reading.bytes[before - 1])) --before;
+  return before;
 }
 
 class UploadCallbacks : public BLECharacteristicCallbacks {
@@ -115,7 +124,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
   }
 };
 
-enum class Action : uint8_t { Play = 1, Pause, Restart, Profile };
+enum class Action : uint8_t { Play = 1, Pause, Restart, Profile, Reverse };
 
 struct Command {
   Action action;
@@ -136,7 +145,8 @@ class ControlCallbacks : public BLECharacteristicCallbacks {
     }
 
     Command command{static_cast<Action>(packet[0])};
-    bool valid = value.length() == 1 && packet[0] >= 1 && packet[0] <= 3;
+    bool valid = value.length() == 1 &&
+                 ((packet[0] >= 1 && packet[0] <= 3) || command.action == Action::Reverse);
     if (command.action == Action::Profile && value.length() == 8) {
       command.font = packet[1];
       command.textSize = packet[2];
@@ -207,7 +217,7 @@ void drawCurrentWord() {
 void applyCommand(const Command &command, uint32_t now) {
   switch (command.action) {
     case Action::Play:
-      if (!playing && (shownEnd || cursor < reading.size)) {
+      if (!playing && !finished) {
         playing = true;
         nextWordAt = shownEnd ? now + 60000u / reading.wpm : now;
       }
@@ -217,6 +227,7 @@ void applyCommand(const Command &command, uint32_t now) {
       break;
     case Action::Restart:
       cursor = shownStart = shownEnd = 0;
+      reversed = finished = false;
       playing = true;
       nextWordAt = now;
       break;
@@ -227,8 +238,15 @@ void applyCommand(const Command &command, uint32_t now) {
       reading.red = command.red;
       reading.green = command.green;
       reading.blue = command.blue;
-      if (shownEnd) drawCurrentWord();
+      if (shownEnd && !finished) drawCurrentWord();
       if (playing && shownEnd) nextWordAt = now + 60000u / reading.wpm;
+      break;
+    case Action::Reverse:
+      reversed = !reversed;
+      if (finished) {
+        finished = false;
+        drawCurrentWord();
+      }
       break;
   }
 }
@@ -252,6 +270,7 @@ void loop() {
     free(reading.bytes);
     reading = next;
     cursor = shownStart = shownEnd = 0;
+    reversed = finished = false;
     playing = true;
     nextWordAt = millis();
     Serial.printf("Verified %u bytes at %u WPM\n",
@@ -261,11 +280,17 @@ void loop() {
   const uint32_t now = millis();
   for (size_t i = 0; i < count; ++i) applyCommand(batch[i], now);
   if (playing && static_cast<int32_t>(now - nextWordAt) >= 0) {
-    while (cursor < reading.size && separator(reading.bytes[cursor])) ++cursor;
+    if (reversed) {
+      cursor = previousWordStart(shownEnd ? shownStart : reading.size);
+    } else {
+      while (cursor < reading.size && separator(reading.bytes[cursor])) ++cursor;
+    }
     if (cursor == reading.size) {
       playing = false;
-      shownEnd = 0;
-      displayMessage("Story finished", "Tap Restart on your phone");
+      finished = true;
+      cursor = shownEnd;
+      displayMessage(reversed ? "Start of story" : "Story finished",
+                     "Tap Reverse, then Play, or Restart");
     } else {
       shownStart = cursor;
       while (cursor < reading.size && !separator(reading.bytes[cursor])) ++cursor;

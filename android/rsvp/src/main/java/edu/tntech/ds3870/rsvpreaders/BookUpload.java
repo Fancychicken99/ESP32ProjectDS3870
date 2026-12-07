@@ -59,21 +59,23 @@ final class BookUpload {
         write(begin);
     }
 
-    @SuppressWarnings("deprecation")
     private void write(byte[] bytes) {
         armTimeout();
-        boolean queued;
-        if (Build.VERSION.SDK_INT >= 33) {
-            queued = connection.writeCharacteristic(channel, bytes,
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0;
-        } else {
-            channel.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-            channel.setValue(bytes);
-            queued = connection.writeCharacteristic(channel);
-        }
-        if (!queued) {
+        if (!writeWithResponse(connection, channel, bytes)) {
             stop("Could not send to reader. Try reconnecting.");
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    static boolean writeWithResponse(BluetoothGatt connection,
+                                     BluetoothGattCharacteristic channel, byte[] bytes) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return connection.writeCharacteristic(channel, bytes,
+                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS;
+        }
+        channel.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+        channel.setValue(bytes);
+        return connection.writeCharacteristic(channel);
     }
 
     void written(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int result) {

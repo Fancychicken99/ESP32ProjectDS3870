@@ -5,6 +5,17 @@ public class MainActivity extends Activity{
  final BookUpload upload = new BookUpload();
  Button sendBook;
  TextView uploadStatus;
+ static final UUID CONTROL = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2");
+ LinearLayout playbackButtons;
+ TextView playbackStatus;
+ BluetoothGattCharacteristic control;
+ boolean controlBusy;
+ final Handler controlHandler = new Handler(Looper.getMainLooper());
+ final Runnable controlTimeout = () -> {
+  closeReader();
+  connection.setText("Reader disconnected");
+  playbackStatus.setText("No response from reader. Reconnect before retrying.");
+ };
  android.content.SharedPreferences prefs(){return getPreferences(0);}int dp(float n){return(int)(n*getResources().getDisplayMetrics().density+.5f);}
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff101827);getWindow().setNavigationBarColor(0xff101827);BluetoothManager m=getSystemService(BluetoothManager.class);a=m==null?null:m.getAdapter();build();restore();}
  TextView txt(LinearLayout p,String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,Typeface.BOLD);p.addView(t);return t;}
@@ -17,6 +28,14 @@ public class MainActivity extends Activity{
  sendBook.setEnabled(false);
  sendBook.setOnClickListener(v -> sendSelectedBook());
  uploadStatus=txt(c,"Select a file and connect to the reader.",13,0xff53627a,false);
+ playbackButtons = new LinearLayout(this);
+ addPlaybackButton("Play", 1);
+ addPlaybackButton("Pause", 2);
+ addPlaybackButton("Restart", 3);
+ addPlaybackButton("Reverse", 5);
+ c.addView(playbackButtons);
+ playbackStatus = txt(c, "Connect to use playback controls.", 13, 0xff53627a, false);
+ updateReaderButtons();
  c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
  txt(c,"Focus letter color",14,0xff53627a,true);
  addFocusSwatches(c);
@@ -70,9 +89,67 @@ public class MainActivity extends Activity{
      new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb);devices.postDelayed(this::stopScan,10000);}
  ScanCallback cb=new ScanCallback(){public void onScanResult(int t,ScanResult r){BluetoothDevice d=r.getDevice();String addr;try{addr=d.getAddress();}catch(SecurityException e){return;}if(found.containsKey(addr))return;found.put(addr,d);String n;try{n=d.getName();}catch(SecurityException e){n=null;}if(n==null||n.isEmpty())n="BLE reader";Button b=btn(n+" - "+addr);devices.addView(b);b.setOnClickListener(v->connect(d));}public void onScanFailed(int e){scanning=false;connection.setText("BLE scan failed: "+e);}};
  void stopScan(){if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}scanning=false;if(found.isEmpty())connection.setText("No BLE devices found. Power on reader and retry.");}
- void connect(BluetoothDevice d){if(!allowed())return;stopScan();try{connection.setText("Connecting...");sendBook.setEnabled(false);upload.stop("Connection changed.");if(gatt!=null)gatt.close();gatt=d.connectGatt(this,false,gattCb,BluetoothDevice.TRANSPORT_LE);}catch(SecurityException e){connection.setText("Bluetooth permission required");}}
+ void connect(BluetoothDevice d){if(!allowed())return;stopScan();closeReader();try{connection.setText("Connecting...");gatt=d.connectGatt(this,false,gattCb,BluetoothDevice.TRANSPORT_LE);}catch(SecurityException e){connection.setText("Bluetooth permission required");}}
+
+ void closeReader() {
+  BluetoothGatt previous = gatt;
+  gatt = null;
+  control = null;
+  controlBusy = false;
+  controlHandler.removeCallbacks(controlTimeout);
+  upload.stop("Reader disconnected.");
+  if (previous != null) previous.close();
+  updateReaderButtons();
+ }
+
+ void addPlaybackButton(String name, int opcode) {
+  Button button = btn(name);
+  button.setPadding(0, 0, 0, 0);
+  button.setTextSize(12);
+  playbackButtons.addView(button, new LinearLayout.LayoutParams(0, dp(48), 1));
+  button.setOnClickListener(view -> sendPlaybackCommand(opcode));
+ }
+
+ void updateReaderButtons() {
+  boolean idle = gatt != null && !controlBusy && !upload.busy();
+  sendBook.setEnabled(idle && BookUpload.find(gatt) != null);
+  for (int i = 0; i < playbackButtons.getChildCount(); i++) {
+   playbackButtons.getChildAt(i).setEnabled(idle && control != null);
+  }
+ }
+
+ void sendPlaybackCommand(int opcode) {
+  if (gatt == null || control == null || controlBusy || upload.busy()) return;
+  controlBusy = true;
+  updateReaderButtons();
+  playbackStatus.setText("Sending playback command…");
+  if (BookUpload.writeWithResponse(gatt, control, new byte[]{(byte) opcode})) {
+   controlHandler.postDelayed(controlTimeout, 8000);
+  } else {
+   finishPlaybackCommand("Could not send the command. Try reconnecting.");
+  }
+ }
+
+ void finishPlaybackCommand(String message) {
+  controlHandler.removeCallbacks(controlTimeout);
+  controlBusy = false;
+  playbackStatus.setText(message);
+  updateReaderButtons();
+ }
+
+ void readReaderResponse(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value, int status) {
+  if (g == gatt && controlBusy && CONTROL.equals(c.getUuid())) {
+   boolean accepted = status == BluetoothGatt.GATT_SUCCESS
+       && value.length == 1 && value[0] == 1;
+   finishPlaybackCommand(accepted ? "Playback command accepted."
+       : "Command unavailable. Check the reader firmware and upload a book.");
+  } else {
+   upload.read(g, c, value, status);
+  }
+ }
+
  void sendSelectedBook() {
-  if (gatt == null || upload.busy() || BookUpload.find(gatt) == null) return;
+  if (gatt == null || controlBusy || upload.busy() || BookUpload.find(gatt) == null) return;
   File file = new File(getFilesDir(), "book.txt");
   if (!file.isFile() || file.length() == 0 || file.length() > BookUpload.MAX_BYTES) {
    uploadStatus.setText("Choose a nonempty plain-text file up to 128 KiB.");
@@ -81,10 +158,9 @@ public class MainActivity extends Activity{
   try (FileInputStream in = new FileInputStream(file)) {
    byte[] bytes = new byte[(int) file.length()];
    new DataInputStream(in).readFully(bytes);
-   sendBook.setEnabled(false);
    upload.start(gatt, bytes, 100 + pace.getProgress() * 25, focusColor, message -> {
     uploadStatus.setText(message);
-    sendBook.setEnabled(gatt != null && BookUpload.find(gatt) != null && !upload.busy());
+    updateReaderButtons();
    });
   } catch (IOException error) {
    uploadStatus.setText("Could not read the saved book.");
@@ -99,11 +175,9 @@ public class MainActivity extends Activity{
      connection.setText("Connected; discovering services…");
      if (!g.discoverServices()) connection.setText("Could not discover reader services.");
     } else {
-     gatt = null;
-     upload.stop("Reader disconnected.");
-     sendBook.setEnabled(false);
+     closeReader();
      connection.setText("Reader disconnected");
-     g.close();
+     playbackStatus.setText("Connect to use playback controls.");
     }
    });
   }
@@ -112,21 +186,33 @@ public class MainActivity extends Activity{
     if (g != gatt) return;
     boolean ready = status == BluetoothGatt.GATT_SUCCESS && BookUpload.find(g) != null;
     connection.setText(ready ? "Reader connected" : "Upload service unavailable.");
-    sendBook.setEnabled(ready);
+    BluetoothGattService service = ready ? g.getService(BookUpload.SERVICE) : null;
+    control = service == null ? null : service.getCharacteristic(CONTROL);
+    playbackStatus.setText(control == null ? "Playback controls need newer reader firmware."
+        : "Upload a book, then use Reverse to change direction.");
+    updateReaderButtons();
    });
   }
   @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
-   runOnUiThread(() -> upload.written(g, c, status));
+   runOnUiThread(() -> {
+    if (g == gatt && controlBusy && CONTROL.equals(c.getUuid())) {
+     if (status != BluetoothGatt.GATT_SUCCESS || !g.readCharacteristic(c)) {
+      finishPlaybackCommand("Could not verify the playback command. Try reconnecting.");
+     }
+    } else {
+     upload.written(g, c, status);
+    }
+   });
   }
   @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value, int status) {
-   runOnUiThread(() -> upload.read(g, c, value, status));
+   runOnUiThread(() -> readReaderResponse(g, c, value, status));
   }
   @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
    byte[] value = c.getValue();
    byte[] packet = value == null ? new byte[0] : value.clone();
-   runOnUiThread(() -> upload.read(g, c, packet, status));
+   runOnUiThread(() -> readReaderResponse(g, c, packet, status));
   }
  };
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] x){super.onRequestPermissionsResult(r,p,x);if(r==BLE){if(allowed())scan();else Toast.makeText(this,"Bluetooth permission required",1).show();}}
- @Override protected void onDestroy(){upload.stop("Closed");if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}if(gatt!=null){gatt.close();gatt=null;}super.onDestroy();}
+ @Override protected void onDestroy(){closeReader();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
 }

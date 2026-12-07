@@ -86,10 +86,18 @@ command so the phone can retry.
 
 | Write bytes (hex opcodes) | Action |
 | --- | --- |
-| 01 | Play from the paused position. Playing again at the end requires Restart. |
+| 01 | Play from the paused position in the current direction. |
 | 02 | Pause on the current word. |
 | 03 | Restart from the first word and play. |
 | 04, font, size, WPM low, WPM high, red, green, blue | Apply the profile to the loaded book, including while paused. Pace is 100–700 WPM. |
+| 05 | Toggle forward or reverse playback. Reverse shows the preceding word at each interval, with each word spelled normally. |
+
+The Java demo exposes **Play**, **Pause**, **Restart**, and **Reverse**.
+While playing, Reverse takes effect at the next word. While paused, it changes
+the direction for the next Play. Playback stops at either end of the story.
+At an end, tap Reverse and then Play to read in the other direction. A new
+upload or Restart starts forward playback from the beginning. Test with
+`one two three four five six` at 100 WPM and switch directions after a few words.
 
 Font IDs are 00 Arimo (Arial equivalent), 01 Gelasio (Georgia equivalent),
 02 Tinos (Times New Roman equivalent), 03 Open Sans, and 04 Roboto.
