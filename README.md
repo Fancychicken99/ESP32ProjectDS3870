@@ -71,7 +71,7 @@ remain disconnected.
 
 After a reset, the saved book opens paused at the last checkpoint. Press
 **Play** to continue. The reader checkpoints every 15 seconds during
-playback and on Pause, Restart, Reverse, profile changes, and story boundaries.
+playback and on Pause, Reverse, profile changes, and story boundaries.
 An unexpected unplug can lose up to about 15 seconds of position.
 To verify on the board, upload a story, pause on a word, reset the reader,
 and check that the same word and profile return. Reconnect and tap **Play**.
@@ -229,25 +229,27 @@ command so the phone can retry.
 
 | Write bytes (hex opcodes) | Action |
 | --- | --- |
-| 01 | Play from the paused position in the current direction. |
+| 01 | Play from the paused position in the current direction. At a story boundary, start again from the beginning and play forward. |
 | 02 | Pause on the current word. |
-| 03 | Restart from the first word and play. |
 | 04, font, size, WPM low, WPM high, red, green, blue | Apply the profile to the loaded book, including while paused. Pace is 100–700 WPM. |
 | 05 | Toggle forward or reverse playback. Reverse shows the preceding word at each interval, with each word spelled normally. |
 
-The Java demo exposes **Play**, **Pause**, **Restart**, and **Reverse**.
+The Java demo keeps **Play**, **Pause**, and **Reverse** together in a large
+playback panel near the top of the screen for easier use during a reading
+session. Play resumes from the current word, or starts the story from the
+beginning after either story boundary.
 While playing, Reverse takes effect at the next word. While paused, it changes
 the direction for the next Play. Playback stops at either end of the story.
-At an end, tap Reverse and then Play to read in the other direction. A new
-upload or Restart starts forward playback from the beginning. Test with
+A new upload starts forward playback from the beginning. Test with
 `one two three four five six` at 100 WPM and switch directions after a few words.
 
 Font IDs are 00 Arimo (Arial equivalent), 01 Gelasio (Georgia equivalent),
 02 Tinos (Times New Roman equivalent), 03 Open Sans, and 04 Roboto.
 Size IDs are 00 small (14 px), 01 medium (20 px), and 02 large (26 px).
-Long words can shrink to fit while preserving the focus position.
-The surrounding context uses the same face at 14 px in dim gray above,
-below, and beside the active word where there is text.
+The reader doubles the active-word glyph scale, producing 28, 40, and 52 px
+display sizes. Long words can shrink to fit while preserving the focus position.
+The surrounding context appears only beside the active word in larger dim gray
+text; the extra rows above and below have been removed.
 
 The Java app saves these selections on the phone and sends font and size in
 the 16-byte upload header when it discovers the control characteristic. With

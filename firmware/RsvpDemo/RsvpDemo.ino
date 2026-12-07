@@ -139,7 +139,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
   }
 };
 
-enum class Action : uint8_t { Play = 1, Pause, Restart, Profile, Reverse };
+enum class Action : uint8_t { Play = 1, Pause = 2, Profile = 4, Reverse = 5 };
 
 struct Command {
   Action action;
@@ -161,7 +161,7 @@ class ControlCallbacks : public BLECharacteristicCallbacks {
 
     Command command{static_cast<Action>(packet[0])};
     bool valid = value.length() == 1 &&
-                 ((packet[0] >= 1 && packet[0] <= 3) || command.action == Action::Reverse);
+                 ((packet[0] == 1 || packet[0] == 2) || command.action == Action::Reverse);
     if (command.action == Action::Profile && value.length() == 8) {
       command.font = packet[1];
       command.textSize = packet[2];
@@ -278,7 +278,7 @@ void drawCurrentWord();
 
 void showStoryBoundary() {
   displayMessage(reversed ? "Start of story" : "Story finished",
-                 "Tap Reverse, then Play, or Restart");
+                 "Tap Play to read from the beginning");
   shownXp = UINT16_MAX;
 }
 
@@ -372,20 +372,19 @@ void checkpoint() {
 void applyCommand(const Command &command, uint32_t now) {
   switch (command.action) {
     case Action::Play:
-      if (!playing && !finished) {
+      if (!playing && finished) {
+        cursor = shownStart = shownEnd = 0;
+        activeMillis = 0;
+        reversed = finished = false;
+        playing = true;
+        nextWordAt = now;
+      } else if (!playing) {
         playing = true;
         nextWordAt = shownEnd ? now + 60000u / reading.wpm : now;
       }
       break;
     case Action::Pause:
       playing = false;
-      break;
-    case Action::Restart:
-      cursor = shownStart = shownEnd = 0;
-      activeMillis = 0;
-      reversed = finished = false;
-      playing = true;
-      nextWordAt = now;
       break;
     case Action::Profile:
       reading.font = command.font;
@@ -445,8 +444,9 @@ void loop() {
 
   bool savePosition = false;
   for (size_t i = 0; i < count; ++i) {
+    const bool wasFinished = finished;
     applyCommand(batch[i], now);
-    savePosition |= batch[i].action != Action::Play;
+    savePosition |= batch[i].action != Action::Play || wasFinished;
   }
   if (playing && static_cast<int32_t>(now - nextWordAt) >= 0) {
     if (reversed) {

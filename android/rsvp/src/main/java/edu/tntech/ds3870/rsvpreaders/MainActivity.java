@@ -52,7 +52,7 @@ public class MainActivity extends Activity{
  TextView txt(LinearLayout p,String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,Typeface.BOLD);p.addView(t);return t;}
  Button btn(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);return b;}
  LinearLayout card(LinearLayout p,String title){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(14),dp(16),dp(14));GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(dp(14));c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(14),0,0);p.addView(c,lp);TextView h=txt(c,title,11,0xff557099,true);h.setPadding(0,0,0,dp(8));return c;}
- void build(){ScrollView s=new ScrollView(this);s.setBackgroundColor(0xfff4f6fa);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);setContentView(s);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,0xff16243a,true);txt(p,"Prepare a story, profile, and companion.",15,0xff617089,false);
+ void build(){LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xfff4f6fa);setContentView(root);ScrollView s=new ScrollView(this);s.setBackgroundColor(0xfff4f6fa);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);root.addView(s,new LinearLayout.LayoutParams(-1,0,1));LinearLayout playbackDock=new LinearLayout(this);playbackDock.setOrientation(LinearLayout.VERTICAL);playbackDock.setPadding(dp(12),dp(6),dp(12),dp(8));playbackDock.setBackgroundColor(Color.WHITE);root.addView(playbackDock,new LinearLayout.LayoutParams(-1,-2));txt(playbackDock,"PLAYBACK",11,0xff557099,true);playbackButtons=new LinearLayout(this);playbackButtons.setOrientation(LinearLayout.HORIZONTAL);addPlaybackButton("Play",1);addPlaybackButton("Pause",2);addPlaybackButton("Reverse",5);playbackDock.addView(playbackButtons);playbackStatus=txt(playbackDock,"Connect and upload a book to begin.",13,0xff53627a,false);playbackStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,0xff16243a,true);txt(p,"Prepare a story, profile, and companion.",15,0xff617089,false);
  LinearLayout c=card(p,"01  READER");connection=txt(c,"Reader not connected",16,0xff16243a,true);Button b=btn("Find nearby readers");c.addView(b);b.setOnClickListener(v->scan());devices=new LinearLayout(this);devices.setOrientation(1);c.addView(devices);
  checkStorage=btn("Check reader storage");c.addView(checkStorage);
  checkStorage.setOnClickListener(v -> readStorage());
@@ -72,14 +72,6 @@ public class MainActivity extends Activity{
  sendBook.setOnClickListener(v -> sendSelectedBook());
  uploadStatus=txt(c,"Choose a book and connect to the reader.",13,0xff53627a,false);
  uploadStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
- playbackButtons = new LinearLayout(this);
- addPlaybackButton("Play", 1);
- addPlaybackButton("Pause", 2);
- addPlaybackButton("Restart", 3);
- addPlaybackButton("Reverse", 5);
- c.addView(playbackButtons);
- playbackStatus = txt(c, "Connect to use playback controls.", 13, 0xff53627a, false);
- playbackStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  updateReaderButtons();
  c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
  txt(c,"Focus letter color",14,0xff53627a,true);
@@ -422,9 +414,12 @@ public class MainActivity extends Activity{
 
  void addPlaybackButton(String name, int opcode) {
   Button button = btn(name);
-  button.setPadding(0, 0, 0, 0);
-  button.setTextSize(12);
-  playbackButtons.addView(button, new LinearLayout.LayoutParams(0, dp(48), 1));
+  button.setPadding(dp(2), 0, dp(2), 0);
+  button.setTextSize(16);
+  button.setMinHeight(dp(64));
+  LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(0, dp(64), 1);
+  layout.setMargins(dp(3), dp(4), dp(3), dp(4));
+  playbackButtons.addView(button, layout);
   button.setOnClickListener(view -> sendReaderCommand(new byte[]{(byte) opcode}, playbackStatus));
  }
 

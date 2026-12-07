@@ -37,13 +37,13 @@ const GFXglyph &glyph(const GFXfont *font, char c) {
 
 // Walk away from the word, folding each whitespace run into one space.
 TextRun readContext(const char *text, size_t length, size_t &cursor,
-                    bool backwards, int room, const GFXfont *font) {
+                    bool backwards, int room, const GFXfont *font, int scale = 1) {
   TextRun run;
   while (run.count < sizeof(run.text) - 1 && (backwards ? cursor > 0 : cursor < length)) {
     const char source = text[backwards ? cursor - 1 : cursor];
     const char c = whitespace(source) ? ' ' : visibleChar(source);
     const bool repeatedSpace = c == ' ' && (run.count == 0 || run.text[run.count - 1] == ' ');
-    const int advance = repeatedSpace ? 0 : glyph(font, c).xAdvance;
+    const int advance = repeatedSpace ? 0 : glyph(font, c).xAdvance * scale;
     if (run.width + advance > room) break;
     if (backwards) --cursor;
     else ++cursor;
@@ -53,7 +53,7 @@ TextRun readContext(const char *text, size_t length, size_t &cursor,
   }
   if (run.count && run.text[run.count - 1] == ' ') {
     --run.count;
-    run.width -= glyph(font, ' ').xAdvance;
+    run.width -= glyph(font, ' ').xAdvance * scale;
   }
   if (backwards) {
     for (size_t i = 0; i < run.count / 2; ++i) {
@@ -65,9 +65,9 @@ TextRun readContext(const char *text, size_t length, size_t &cursor,
   return run;
 }
 
-void drawContext(const TextRun &run, int x, int baseline, const GFXfont *font) {
+void drawContext(const TextRun &run, int x, int baseline, const GFXfont *font, int scale = 1) {
   line->setFont(font);
-  line->setTextSize(1);
+  line->setTextSize(scale);
   line->setTextColor(kContext);
   line->setCursor(x, baseline);
   for (size_t i = 0; i < run.count; ++i) line->write(run.text[i]);
@@ -78,17 +78,18 @@ struct WordLayout {
   int right;
 };
 
-WordLayout layoutWord(const char *word, int count, int focus, int anchor, const GFXfont *font) {
+WordLayout layoutWord(const char *word, int count, int focus, int anchor,
+                      const GFXfont *font, int scale) {
   int advance = 0;
   int focusCenter = 0;
   int right = 0;
 
   for (int i = 0; i < count; ++i) {
     const auto &letter = glyph(font, word[i]);
-    if (i == focus) focusCenter = advance + letter.xOffset + letter.width / 2;
+    if (i == focus) focusCenter = advance + (letter.xOffset + letter.width / 2) * scale;
 
-    right = max(right, advance + letter.xOffset + letter.width);
-    advance += letter.xAdvance;
+    right = max(right, advance + (letter.xOffset + letter.width) * scale);
+    advance += letter.xAdvance * scale;
   }
   const int x = anchor - focusCenter;
   return {x, x + right};
@@ -108,7 +109,7 @@ void displayBegin() {
   pinMode(RSVP_DISPLAY_BL, OUTPUT);
   digitalWrite(RSVP_DISPLAY_BL, HIGH);
 #endif
-  line = new GFXcanvas16(screen.width(), 84);
+  line = new GFXcanvas16(screen.width(), screen.height() - 34);
   if (line) line->setTextWrap(false);
   screen.setTextWrap(false);
   screen.fillScreen(ST77XX_BLACK);
@@ -164,35 +165,33 @@ void displayWord(const char *text, size_t length, size_t start, size_t end,
   const int height = line->height();
   const int anchor = width / 2;
   const int focus = (visibleLength - 1) / 3;
+  constexpr int wordScale = 2;
   const GFXfont *wordFont = kReaderFonts[font][textSize];
-  WordLayout layout = layoutWord(text + start, visibleLength, focus, anchor, wordFont);
+  WordLayout layout = layoutWord(text + start, visibleLength, focus, anchor, wordFont, wordScale);
   while (textSize > 0 && (layout.x < 3 || layout.right > width - 3)) {
     wordFont = kReaderFonts[font][--textSize];
-    layout = layoutWord(text + start, visibleLength, focus, anchor, wordFont);
+    layout = layoutWord(text + start, visibleLength, focus, anchor, wordFont, wordScale);
   }
 
-  const GFXfont *contextFont = kReaderFonts[font][0];
+  const GFXfont *contextFont = kReaderFonts[font][1];
   constexpr int margin = 5;
   constexpr int gap = 7;
   size_t before = start;
   size_t after = end;
   const TextRun left = readContext(text, length, before, true, layout.x - gap - margin, contextFont);
   const TextRun right = readContext(text, length, after, false, width - layout.right - gap - margin, contextFont);
-  const TextRun above = readContext(text, length, before, true, width - margin * 2, contextFont);
-  const TextRun below = readContext(text, length, after, false, width - margin * 2, contextFont);
   const int baseline = height / 2 + 7;
 
-  drawContext(above, (width - above.width) / 2, baseline - 30, contextFont);
   drawContext(left, layout.x - gap - left.width, baseline, contextFont);
   drawContext(right, layout.right + gap, baseline, contextFont);
-  drawContext(below, (width - below.width) / 2, baseline + 25, contextFont);
 
   line->setFont(wordFont);
+  line->setTextSize(wordScale);
   line->setCursor(layout.x, baseline);
   for (int i = 0; i < visibleLength; ++i) {
     line->setTextColor(i == focus ? screen.color565(red, green, blue) : ST77XX_WHITE);
     line->write(visibleChar(text[start + i]));
   }
-  screen.drawRGBBitmap(0, (screen.height() - height) / 2, line->getBuffer(), width, height);
+  screen.drawRGBBitmap(0, 34, line->getBuffer(), width, height);
 #endif
 }
