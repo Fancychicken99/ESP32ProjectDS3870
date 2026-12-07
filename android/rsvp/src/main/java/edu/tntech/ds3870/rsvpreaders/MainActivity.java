@@ -11,13 +11,18 @@ public class MainActivity extends Activity{
  static final UUID CONTROL = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2");
  LinearLayout playbackButtons;
  TextView playbackStatus;
+ TextView profileStatus;
+ TextView commandStatus;
+ Spinner fontPicker, sizePicker;
+ Button applyProfile;
  BluetoothGattCharacteristic control;
  boolean controlBusy;
  final Handler controlHandler = new Handler(Looper.getMainLooper());
  final Runnable controlTimeout = () -> {
+  TextView target = commandStatus;
   closeReader();
   connection.setText("Reader disconnected");
-  playbackStatus.setText("No response from reader. Reconnect before retrying.");
+  target.setText("No response from reader. Reconnect before retrying.");
  };
  android.content.SharedPreferences prefs(){return getPreferences(0);}int dp(float n){return(int)(n*getResources().getDisplayMetrics().density+.5f);}
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff101827);getWindow().setNavigationBarColor(0xff101827);BluetoothManager m=getSystemService(BluetoothManager.class);a=m==null?null:m.getAdapter();library=new BookLibrary(getFilesDir());build();restore();restoreLibrary();}
@@ -47,7 +52,13 @@ public class MainActivity extends Activity{
  c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
  txt(c,"Focus letter color",14,0xff53627a,true);
  addFocusSwatches(c);
- b=btn("Save profile on phone");c.addView(b);b.setOnClickListener(v->Toast.makeText(this,"Profile saved offline",0).show());
+ fontPicker = addProfilePicker(c, "Font", new String[]{"Arimo", "Gelasio", "Tinos", "Open Sans", "Roboto"}, "reader_font", 3);
+ sizePicker = addProfilePicker(c, "Text size", new String[]{"Small", "Medium", "Large"}, "reader_size", 1);
+ applyProfile = btn("Apply profile to reader");
+ applyProfile.setEnabled(false);
+ applyProfile.setOnClickListener(v -> sendReaderCommand(currentProfile().controlPacket(), profileStatus));
+ c.addView(applyProfile);
+ profileStatus = txt(c, "Your selections are saved on this phone.", 13, 0xff53627a, false);
  c=card(p,"04  COMPANION");txt(c,"Choose an outfit.",14,0xff53627a,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer","Cozy night","Golden star"}));c.addView(outfit);b=btn("Save companion outfit");c.addView(b);b.setOnClickListener(v->{prefs().edit().putInt("outfit",outfit.getSelectedItemPosition()).apply();Toast.makeText(this,"Outfit saved",0).show();});
  c=card(p,"05  SYNC");txt(c,"No completed sessions saved.",14,0xff53627a,false);txt(c,"Completion sync awaits reader BLE format.",13,0xff8a5b23,false);}
  void addFocusSwatches(LinearLayout parent) {
@@ -88,7 +99,35 @@ public class MainActivity extends Activity{
      android.content.res.ColorStateList.valueOf(0x33000000), fill, null));
   }
  }
- void restore(){focusColor=prefs().getInt("focus",RED);updateSwatches();int w=prefs().getInt("pace",300);pace.setProgress(Math.max(0,Math.min(24,(w-100)/25)));outfit.setSelection(prefs().getInt("outfit",0));}
+
+ Spinner addProfilePicker(LinearLayout parent, String label, String[] options,
+                          String key, int defaultValue) {
+  TextView caption = txt(parent, label, 14, 0xff53627a, true);
+  Spinner picker = new Spinner(this);
+  picker.setId(android.view.View.generateViewId());
+  caption.setLabelFor(picker.getId());
+  ArrayAdapter<String> adapter = new ArrayAdapter<>(
+      this, android.R.layout.simple_spinner_item, options);
+  adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+  picker.setAdapter(adapter);
+  picker.setMinimumHeight(dp(48));
+  int saved = prefs().getInt(key, defaultValue);
+  picker.setSelection(saved >= 0 && saved < options.length ? saved : defaultValue);
+  picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+   @Override public void onItemSelected(AdapterView<?> view, android.view.View row, int index, long id) {
+    prefs().edit().putInt(key, index).apply();
+   }
+   @Override public void onNothingSelected(AdapterView<?> view) {}
+  });
+  parent.addView(picker);
+  return picker;
+ }
+
+ ReaderProfile currentProfile() {
+  return new ReaderProfile(fontPicker.getSelectedItemPosition(), sizePicker.getSelectedItemPosition(),
+      100 + pace.getProgress() * 25, focusColor);
+ }
+ void restore(){focusColor=prefs().getInt("focus",RED);updateSwatches();int w=prefs().getInt("pace",300);pace.setProgress(Math.max(0,Math.min(24,(w-100)/25)));paceLabel.setText((100 + pace.getProgress() * 25) + " words per minute");outfit.setSelection(prefs().getInt("outfit",0));}
 
  void restoreLibrary() {
   String saved = prefs().getString("selected_book", "");
@@ -180,6 +219,7 @@ public class MainActivity extends Activity{
   gatt = null;
   control = null;
   controlBusy = false;
+  commandStatus = null;
   controlHandler.removeCallbacks(controlTimeout);
   upload.stop("Reader disconnected.");
   if (previous != null) previous.close();
@@ -191,7 +231,7 @@ public class MainActivity extends Activity{
   button.setPadding(0, 0, 0, 0);
   button.setTextSize(12);
   playbackButtons.addView(button, new LinearLayout.LayoutParams(0, dp(48), 1));
-  button.setOnClickListener(view -> sendPlaybackCommand(opcode));
+  button.setOnClickListener(view -> sendReaderCommand(new byte[]{(byte) opcode}, playbackStatus));
  }
 
  void updateReaderButtons() {
@@ -200,14 +240,16 @@ public class MainActivity extends Activity{
   for (int i = 0; i < playbackButtons.getChildCount(); i++) {
    playbackButtons.getChildAt(i).setEnabled(idle && control != null);
   }
+  if (applyProfile != null) applyProfile.setEnabled(idle && control != null);
  }
 
- void sendPlaybackCommand(int opcode) {
+ void sendReaderCommand(byte[] packet, TextView status) {
   if (gatt == null || control == null || controlBusy || upload.busy()) return;
   controlBusy = true;
+  commandStatus = status;
   updateReaderButtons();
-  playbackStatus.setText("Sending playback command…");
-  if (BookUpload.writeWithResponse(gatt, control, new byte[]{(byte) opcode})) {
+  status.setText("Sending to reader…");
+  if (BookUpload.writeWithResponse(gatt, control, packet)) {
    controlHandler.postDelayed(controlTimeout, 8000);
   } else {
    finishPlaybackCommand("Could not send the command. Try reconnecting.");
@@ -217,7 +259,8 @@ public class MainActivity extends Activity{
  void finishPlaybackCommand(String message) {
   controlHandler.removeCallbacks(controlTimeout);
   controlBusy = false;
-  playbackStatus.setText(message);
+  commandStatus.setText(message);
+  commandStatus = null;
   updateReaderButtons();
  }
 
@@ -225,7 +268,8 @@ public class MainActivity extends Activity{
   if (g == gatt && controlBusy && CONTROL.equals(c.getUuid())) {
    boolean accepted = status == BluetoothGatt.GATT_SUCCESS
        && value.length == 1 && value[0] == 1;
-   finishPlaybackCommand(accepted ? "Playback command accepted."
+   finishPlaybackCommand(accepted
+       ? (commandStatus == profileStatus ? "Profile accepted by reader." : "Playback command accepted.")
        : "Command unavailable. Check the reader firmware and upload a book.");
   } else {
    upload.read(g, c, value, status);
@@ -243,7 +287,7 @@ public class MainActivity extends Activity{
   try (FileInputStream in = new FileInputStream(file)) {
    byte[] bytes = new byte[(int) file.length()];
    new DataInputStream(in).readFully(bytes);
-   upload.start(gatt, bytes, 100 + pace.getProgress() * 25, focusColor, message -> {
+   upload.start(gatt, bytes, currentProfile(), control != null, message -> {
     uploadStatus.setText(message);
     updateReaderButtons();
    });
@@ -275,6 +319,9 @@ public class MainActivity extends Activity{
     control = service == null ? null : service.getCharacteristic(CONTROL);
     playbackStatus.setText(control == null ? "Playback controls need newer reader firmware."
         : "Upload a book, then use Reverse to change direction.");
+    profileStatus.setText(control == null
+        ? "This firmware accepts pace and focus color on upload."
+        : "Upload with this profile, or apply it to a loaded book.");
     updateReaderButtons();
    });
   }

@@ -8,8 +8,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -37,7 +35,8 @@ final class BookUpload {
         return connection != null;
     }
 
-    void start(BluetoothGatt gatt, byte[] bytes, int wpm, int color, Consumer<String> report) {
+    void start(BluetoothGatt gatt, byte[] bytes, ReaderProfile profile,
+               boolean includeTypography, Consumer<String> report) {
         channel = find(gatt);
         if (channel == null || bytes.length == 0 || bytes.length > MAX_BYTES) {
             report.accept("Connect to the RSVP reader and choose a nonempty file up to 128 KiB.");
@@ -52,11 +51,8 @@ final class BookUpload {
         for (byte value : bytes) {
             checksum = (checksum ^ (value & 255)) * 0x01000193;
         }
-        byte[] begin = ByteBuffer.allocate(14).order(ByteOrder.LITTLE_ENDIAN)
-                .put((byte) 1).putInt(bytes.length).putInt(checksum).putShort((short) wpm)
-                .put((byte) (color >> 16)).put((byte) (color >> 8)).put((byte) color).array();
         status.accept("Sending to reader…");
-        write(begin);
+        write(profile.uploadHeader(bytes.length, checksum, includeTypography));
     }
 
     private void write(byte[] bytes) {

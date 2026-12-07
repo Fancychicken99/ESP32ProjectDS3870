@@ -52,7 +52,7 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
 3. Tap **Find nearby readers** and connect to **DS3870 Reader**.
 4. In **Library**, use **Import a text file** to save a short ASCII `.txt`
    file on the phone, or use **Choose from library** to select a saved book.
-   Set the pace and focus color, then tap **Upload to reader**. A verified
+   Set the pace, focus color, font, and text size, then tap **Upload to reader**. A verified
    upload starts playback automatically.
 5. Check for white current-word text on a black background, one letter in the
    color shown by the selected phone swatch, and dim gray context on either
@@ -114,9 +114,18 @@ Long words can shrink to fit while preserving the focus position.
 The surrounding context uses the same face at 14 px in dim gray above,
 below, and beside the active word where there is text.
 
-The phone can also append the font and size bytes to the original 14-byte
-upload-begin packet. The original packet still works and defaults to medium
-Open Sans. Upload still starts playback automatically. The phone is the
+The Java app saves these selections on the phone and sends font and size in
+the 16-byte upload header when it discovers the control characteristic. With
+upload-only firmware, it sends the original 14-byte header, which carries
+pace and focus color. **Apply profile to reader** uses the control
+characteristic to update a book already on the ESP32.
+
+To verify on the display, upload a short story, pause on a word, choose a
+different font, size, pace, and focus color, then tap **Apply profile to
+reader**. Check that the paused word stays in place and uses the new styling.
+Tap Play and check that reading continues at the new pace.
+
+Upload starts playback automatically. The phone is the
 playback controller and the reader uses no physical buttons or joystick.
 Playback continues after a Bluetooth disconnect and can be controlled again
 after reconnecting.
