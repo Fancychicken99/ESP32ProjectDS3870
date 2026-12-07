@@ -28,6 +28,7 @@ class ReaderStore {
  public:
   bool begin();
   bool available() const { return available_; }
+  bool capacity(uint32_t &total, uint32_t &free) const;
   bool load(Book &book, ResumePoint &resume);
   bool replace(const Book &book, uint32_t checksum);
   bool checkpoint(const Book &book, const ResumePoint &resume);

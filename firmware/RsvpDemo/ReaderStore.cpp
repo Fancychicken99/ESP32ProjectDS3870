@@ -92,6 +92,13 @@ bool ReaderStore::load(Book &book, ResumePoint &resume) {
   return true;
 }
 
+bool ReaderStore::capacity(uint32_t &total, uint32_t &free) const {
+  if (!available_) return false;
+  total = FFat.totalBytes();
+  free = FFat.freeBytes();
+  return total > 0 && free <= total;
+}
+
 bool ReaderStore::replace(const Book &book, uint32_t checksum) {
   Record next{};
   next.magic = kRecordMagic;

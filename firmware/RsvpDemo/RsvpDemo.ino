@@ -10,6 +10,7 @@ constexpr char kName[] = "DS3870 Reader";
 constexpr char kService[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a0";
 constexpr char kUpload[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a1";
 constexpr char kControl[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2";
+constexpr char kStorage[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a3";
 constexpr uint8_t kReady = 3;
 constexpr uint8_t kRejected = 4;
 constexpr uint32_t kCheckpointInterval = 15000;
@@ -31,6 +32,12 @@ bool finished = false;
 uint32_t readUint32(const uint8_t *bytes) {
   return uint32_t(bytes[0]) | (uint32_t(bytes[1]) << 8) |
          (uint32_t(bytes[2]) << 16) | (uint32_t(bytes[3]) << 24);
+}
+
+void writeUint32(uint8_t *bytes, uint32_t value) {
+  for (int i = 0; i < 4; ++i) {
+    bytes[i] = static_cast<uint8_t>(value >> (8 * i));
+  }
 }
 
 void clearIncoming() {
@@ -168,9 +175,26 @@ class ReaderCallbacks : public BLEServerCallbacks {
   }
 };
 
+class StorageCallbacks : public BLECharacteristicCallbacks {
+  void onRead(BLECharacteristic *characteristic) override {
+    uint32_t total = 0, free = 0;
+    xSemaphoreTake(bookMutex, portMAX_DELAY);
+    const bool mounted = store.available();
+    const bool measured = store.capacity(total, free);
+    xSemaphoreGive(bookMutex);
+    uint8_t response[10] = {1, static_cast<uint8_t>(measured ? 1 : mounted ? 2 : 0)};
+    if (measured) {
+      writeUint32(response + 2, total);
+      writeUint32(response + 6, free);
+    }
+    characteristic->setValue(response, sizeof(response));
+  }
+};
+
 UploadCallbacks uploadCallbacks;
 ReaderCallbacks readerCallbacks;
 ControlCallbacks controlCallbacks;
+StorageCallbacks storageCallbacks;
 
 void drawCurrentWord();
 
@@ -220,6 +244,8 @@ void setup() {
       kControl, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_READ);
   control->setCallbacks(&controlCallbacks);
   control->setValue(&status, 1);
+  auto *storage = service->createCharacteristic(kStorage, BLECharacteristic::PROPERTY_READ);
+  storage->setCallbacks(&storageCallbacks);
   service->start();
   auto *advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(kService);

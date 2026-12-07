@@ -13,13 +13,17 @@ public class MainActivity extends Activity{
  Button sendBook;
  TextView uploadStatus;
  static final UUID CONTROL = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2");
+ static final UUID STORAGE = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a3");
  LinearLayout playbackButtons;
  TextView playbackStatus;
  TextView profileStatus;
  TextView commandStatus;
+ TextView storageStatus;
+ Button checkStorage;
  Spinner fontPicker, sizePicker;
  Button applyProfile;
  BluetoothGattCharacteristic control;
+ BluetoothGattCharacteristic storage;
  boolean controlBusy;
  final Handler controlHandler = new Handler(Looper.getMainLooper());
  final Runnable controlTimeout = () -> {
@@ -35,6 +39,10 @@ public class MainActivity extends Activity{
  LinearLayout card(LinearLayout p,String title){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(14),dp(16),dp(14));GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(dp(14));c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(14),0,0);p.addView(c,lp);TextView h=txt(c,title,11,0xff557099,true);h.setPadding(0,0,0,dp(8));return c;}
  void build(){ScrollView s=new ScrollView(this);s.setBackgroundColor(0xfff4f6fa);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);setContentView(s);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,0xff16243a,true);txt(p,"Prepare a story, profile, and companion.",15,0xff617089,false);
  LinearLayout c=card(p,"01  READER");connection=txt(c,"Reader not connected",16,0xff16243a,true);Button b=btn("Find nearby readers");c.addView(b);b.setOnClickListener(v->scan());devices=new LinearLayout(this);devices.setOrientation(1);c.addView(devices);
+ checkStorage=btn("Check reader storage");c.addView(checkStorage);
+ checkStorage.setOnClickListener(v -> readStorage());
+ storageStatus=txt(c,"Connect to check reader storage.",13,0xff53627a,false);
+ storageStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  c=card(p,"02  LIBRARY");bookLabel=txt(c,"No book selected",15,0xff16243a,true);
  chooseBook=btn("Choose from library");
  c.addView(chooseBook);
@@ -331,6 +339,8 @@ public class MainActivity extends Activity{
   BluetoothGatt previous = gatt;
   gatt = null;
   control = null;
+  storage = null;
+  storageStatus.setText("Connect to check reader storage.");
   controlBusy = false;
   commandStatus = null;
   controlHandler.removeCallbacks(controlTimeout);
@@ -355,6 +365,39 @@ public class MainActivity extends Activity{
    playbackButtons.getChildAt(i).setEnabled(idle && control != null);
   }
   if (applyProfile != null) applyProfile.setEnabled(idle && control != null);
+  checkStorage.setEnabled(idle && storage != null);
+ }
+
+ void readStorage() {
+  if (gatt == null || storage == null || controlBusy || upload.busy()) return;
+  controlBusy = true;
+  commandStatus = storageStatus;
+  updateReaderButtons();
+  storageStatus.setText("Checking reader storage…");
+  if (gatt.readCharacteristic(storage)) {
+   controlHandler.postDelayed(controlTimeout, 8000);
+  } else {
+   finishPlaybackCommand("Could not start the storage check. Try reconnecting.");
+  }
+ }
+
+ String storageMessage(byte[] value, int status) {
+  if (status != BluetoothGatt.GATT_SUCCESS || value.length != 10 || value[0] != 1) {
+   return "Could not read storage from the reader.";
+  }
+  if (value[1] == 0) return "Storage unavailable. Uploaded books will be lost after a reset.";
+  if (value[1] != 1) return "The reader could not measure storage. Try again.";
+  java.nio.ByteBuffer packet = java.nio.ByteBuffer.wrap(value)
+      .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+  long total = Integer.toUnsignedLong(packet.getInt(2));
+  long free = Integer.toUnsignedLong(packet.getInt(6));
+  if (total == 0 || free > total) return "The reader returned invalid storage information.";
+  String checked = java.text.DateFormat.getDateTimeInstance(
+      java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(new Date());
+  return android.text.format.Formatter.formatFileSize(this, free) + " free of "
+      + android.text.format.Formatter.formatFileSize(this, total) + "\n"
+      + android.text.format.Formatter.formatFileSize(this, total - free) + " used\n"
+      + "Checked " + checked;
  }
 
  void sendReaderCommand(byte[] packet, TextView status) {
@@ -379,7 +422,9 @@ public class MainActivity extends Activity{
  }
 
  void readReaderResponse(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value, int status) {
-  if (g == gatt && controlBusy && CONTROL.equals(c.getUuid())) {
+  if (g == gatt && controlBusy && commandStatus == storageStatus && STORAGE.equals(c.getUuid())) {
+   finishPlaybackCommand(storageMessage(value, status));
+  } else if (g == gatt && controlBusy && commandStatus != storageStatus && CONTROL.equals(c.getUuid())) {
    boolean accepted = status == BluetoothGatt.GATT_SUCCESS
        && value.length == 1 && value[0] == 1;
    finishPlaybackCommand(accepted
@@ -431,6 +476,9 @@ public class MainActivity extends Activity{
     connection.setText(ready ? "Reader connected" : "Upload service unavailable.");
     BluetoothGattService service = ready ? g.getService(BookUpload.SERVICE) : null;
     control = service == null ? null : service.getCharacteristic(CONTROL);
+    storage = service == null ? null : service.getCharacteristic(STORAGE);
+    storageStatus.setText(storage == null ? "Storage reporting needs newer reader firmware."
+        : "Tap Check reader storage for the latest reading.");
     playbackStatus.setText(control == null ? "Playback controls need newer reader firmware."
         : "Upload a book, then use Reverse to change direction.");
     profileStatus.setText(control == null

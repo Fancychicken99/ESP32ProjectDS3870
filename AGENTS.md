@@ -98,9 +98,9 @@ Confirm course requirements before selecting hosting or accounts.
   filesystem space under the actual partition layout before choosing limits.
   The demo's 128 KiB upload limit is independent of usable filesystem capacity.
   Read the actual capacity over USB serial before planning additional quotas.
-- Plan an ESP32 storage view in the phone app. Report the reader's measured
-  used and free persistent storage and check the converted book size before
-  upload. Show when the reported storage was last checked.
+- The phone can request measured persistent storage from the reader over BLE
+  and shows when it last checked. The protocol is in the README. Keep the
+  planned pre-upload free-space check separate from the 128 KiB transfer cap.
 - Plan a bounded pending handoff file and an XP bar. The device must enforce
   a maximum serialized file size independently of XP. When the bar is full,
   pause additional XP earning until sync while keeping reading and resume

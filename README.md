@@ -76,6 +76,15 @@ An unexpected unplug can lose up to about 15 seconds of position.
 To verify on the board, upload a story, pause on a word, reset the reader,
 and check that the same word and profile return. Reconnect and tap **Play**.
 USB serial at 115200 baud reports measured free and total filesystem bytes.
+The phone can read the same persistent storage figures using **Check reader
+storage** after connecting. It shows free and used space and when it last
+checked. A missing readout on older firmware does not prevent book uploads.
+
+Storage characteristic `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a3` is read-only.
+Its 10-byte response contains version `01`, a status byte, total bytes as a
+little-endian uint32, and free bytes as a little-endian uint32. Status `00`
+means storage did not mount, `01` means measured, and `02` means mounted but
+measurement failed. The byte counts are zero for either failure state.
 
 The phone library keeps imported copies and remembers the last selection
 between launches. To check it, import two stories, close and reopen the app,
