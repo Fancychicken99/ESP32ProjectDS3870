@@ -105,8 +105,16 @@ Confirm course requirements before selecting hosting or accounts.
   durably, then start a new batch and reset the meter. Use stable batch IDs
   so retries cannot award rewards or add to stats twice. Decide which totals
   and completions to retain at capacity before implementing the cap.
+- Make the ESP32 XP bar feel like a game HUD. Use a segmented meter, a bright
+  accent, and a clear full state such as `Sync to level up`. Draw it with
+  lightweight display primitives outside the RSVP text area. Avoid large
+  assets and constant redraws during reading.
 
 ## Planned mobile experience
+
+- Make imported books easy to pick from a persistent in-app library. Keep
+  the last selection across launches and reserve the Android file picker for
+  importing new books. The Java demo implements this for plain text.
 
 - Keep account creation simple. Use clear field labels and errors, mask
   passwords by default, and provide a show or hide control. Avoid forcing

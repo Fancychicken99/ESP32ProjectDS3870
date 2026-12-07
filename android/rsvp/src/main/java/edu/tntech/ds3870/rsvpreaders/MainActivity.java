@@ -3,6 +3,9 @@ import android.Manifest;import android.app.Activity;import android.bluetooth.*;i
 public class MainActivity extends Activity{
  static final int PICK=10,BLE=11,RED=0xffe34b5f; BluetoothAdapter a;BluetoothLeScanner scanner;BluetoothGatt gatt;boolean scanning;Map<String,BluetoothDevice> found=new LinkedHashMap<>();LinearLayout devices;TextView connection,bookLabel,paceLabel;SeekBar pace;Spinner outfit;LinearLayout swatches;int focusColor=RED;
  final BookUpload upload = new BookUpload();
+ BookLibrary library;
+ BookLibrary.Entry selectedBook;
+ Button chooseBook;
  Button sendBook;
  TextView uploadStatus;
  static final UUID CONTROL = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2");
@@ -17,17 +20,22 @@ public class MainActivity extends Activity{
   playbackStatus.setText("No response from reader. Reconnect before retrying.");
  };
  android.content.SharedPreferences prefs(){return getPreferences(0);}int dp(float n){return(int)(n*getResources().getDisplayMetrics().density+.5f);}
- @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff101827);getWindow().setNavigationBarColor(0xff101827);BluetoothManager m=getSystemService(BluetoothManager.class);a=m==null?null:m.getAdapter();build();restore();}
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff101827);getWindow().setNavigationBarColor(0xff101827);BluetoothManager m=getSystemService(BluetoothManager.class);a=m==null?null:m.getAdapter();library=new BookLibrary(getFilesDir());build();restore();restoreLibrary();}
  TextView txt(LinearLayout p,String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,Typeface.BOLD);p.addView(t);return t;}
  Button btn(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);return b;}
  LinearLayout card(LinearLayout p,String title){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(14),dp(16),dp(14));GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(dp(14));c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(14),0,0);p.addView(c,lp);TextView h=txt(c,title,11,0xff557099,true);h.setPadding(0,0,0,dp(8));return c;}
  void build(){ScrollView s=new ScrollView(this);s.setBackgroundColor(0xfff4f6fa);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);setContentView(s);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,0xff16243a,true);txt(p,"Prepare a story, profile, and companion.",15,0xff617089,false);
  LinearLayout c=card(p,"01  READER");connection=txt(c,"Reader not connected",16,0xff16243a,true);Button b=btn("Find nearby readers");c.addView(b);b.setOnClickListener(v->scan());devices=new LinearLayout(this);devices.setOrientation(1);c.addView(devices);
- c=card(p,"02  BOOK");bookLabel=txt(c,"No book selected",15,0xff16243a,true);b=btn("Choose a text file");c.addView(b);b.setOnClickListener(v->pick());sendBook=btn("Upload to reader");
+ c=card(p,"02  LIBRARY");bookLabel=txt(c,"No book selected",15,0xff16243a,true);
+ chooseBook=btn("Choose from library");
+ c.addView(chooseBook);
+ chooseBook.setOnClickListener(v -> showLibrary());
+ b=btn("Import a text file");c.addView(b);b.setOnClickListener(v->pick());
+ sendBook=btn("Upload to reader");
  c.addView(sendBook);
  sendBook.setEnabled(false);
  sendBook.setOnClickListener(v -> sendSelectedBook());
- uploadStatus=txt(c,"Select a file and connect to the reader.",13,0xff53627a,false);
+ uploadStatus=txt(c,"Choose a book and connect to the reader.",13,0xff53627a,false);
  playbackButtons = new LinearLayout(this);
  addPlaybackButton("Play", 1);
  addPlaybackButton("Pause", 2);
@@ -80,9 +88,85 @@ public class MainActivity extends Activity{
      android.content.res.ColorStateList.valueOf(0x33000000), fill, null));
   }
  }
- void restore(){focusColor=prefs().getInt("focus",RED);updateSwatches();int w=prefs().getInt("pace",300);pace.setProgress(Math.max(0,Math.min(24,(w-100)/25)));outfit.setSelection(prefs().getInt("outfit",0));if(new File(getFilesDir(),"book.txt").exists())bookLabel.setText(prefs().getString("book","Saved book")+" (offline)");}
+ void restore(){focusColor=prefs().getInt("focus",RED);updateSwatches();int w=prefs().getInt("pace",300);pace.setProgress(Math.max(0,Math.min(24,(w-100)/25)));outfit.setSelection(prefs().getInt("outfit",0));}
+
+ void restoreLibrary() {
+  String saved = prefs().getString("selected_book", "");
+  List<BookLibrary.Entry> books = library.entries();
+  BookLibrary.Entry initial = books.isEmpty() ? null : books.get(0);
+  for (BookLibrary.Entry book : books) {
+   if (book.id.equals(saved)) {
+    initial = book;
+    break;
+   }
+  }
+  File previous = new File(getFilesDir(), "book.txt");
+  if (!prefs().getBoolean("library_imported_previous_book", false) && previous.isFile()) {
+   try (InputStream input = new FileInputStream(previous)) {
+    BookLibrary.Entry migrated = library.importBook(input, prefs().getString("book", "Saved book"));
+    if (initial == null) initial = migrated;
+    prefs().edit().putBoolean("library_imported_previous_book", true).apply();
+   } catch (IOException error) {
+    uploadStatus.setText("Could not move the previously saved book into the library.");
+   }
+  }
+  chooseBook.setEnabled(initial != null);
+  if (initial != null) selectBook(initial);
+ }
+
+ void selectBook(BookLibrary.Entry book) {
+  selectedBook = book;
+  bookLabel.setText(book.title);
+  prefs().edit().putString("selected_book", book.id).apply();
+  updateReaderButtons();
+ }
+
+ void showLibrary() {
+  List<BookLibrary.Entry> books = library.entries();
+  String[] titles = new String[books.size()];
+  int checked = -1;
+  for (int i = 0; i < books.size(); i++) {
+   BookLibrary.Entry book = books.get(i);
+   titles[i] = book.title;
+   if (selectedBook != null && book.id.equals(selectedBook.id)) checked = i;
+  }
+  new android.app.AlertDialog.Builder(this)
+      .setTitle("Choose a book")
+      .setSingleChoiceItems(titles, checked, (dialog, index) -> {
+       selectBook(books.get(index));
+       dialog.dismiss();
+      })
+      .setNegativeButton("Cancel", null)
+      .show();
+ }
+
  void pick(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/*");startActivityForResult(i,PICK);}
- @Override protected void onActivityResult(int r,int result,Intent d){super.onActivityResult(r,result,d);if(r!=PICK||result!=RESULT_OK||d==null||d.getData()==null)return;Uri u=d.getData();try(InputStream in=getContentResolver().openInputStream(u);FileOutputStream out=new FileOutputStream(new File(getFilesDir(),"book.txt"))){if(in==null)throw new IOException("Cannot open file");byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);String name="Imported story.txt";try(android.database.Cursor c=getContentResolver().query(u,null,null,null,null)){if(c!=null&&c.moveToFirst()){int x=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(x>=0)name=c.getString(x);}}catch(Exception ignored){}prefs().edit().putString("book",name).apply();bookLabel.setText(name+" (offline)");Toast.makeText(this,"Book saved on phone",0).show();}catch(Exception e){Toast.makeText(this,"Could not save: "+e.getMessage(),1).show();}}
+ @Override protected void onActivityResult(int request, int result, Intent data) {
+  super.onActivityResult(request, result, data);
+  if (request != PICK || result != RESULT_OK || data == null || data.getData() == null) return;
+  Uri uri = data.getData();
+  try (InputStream input = getContentResolver().openInputStream(uri)) {
+   if (input == null) throw new IOException("Could not open the selected file.");
+   selectBook(library.importBook(input, bookTitle(uri)));
+   chooseBook.setEnabled(true);
+   Toast.makeText(this, "Book saved to library", Toast.LENGTH_SHORT).show();
+  } catch (IOException | SecurityException error) {
+   Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+  }
+ }
+
+ String bookTitle(Uri uri) {
+  try (android.database.Cursor cursor = getContentResolver().query(
+      uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+   if (cursor != null && cursor.moveToFirst()) {
+    String name = cursor.getString(0);
+    if (name != null && !name.trim().isEmpty()) return name;
+   }
+  } catch (RuntimeException ignored) {
+   // Some document providers return a stream without display metadata.
+  }
+  return "Imported story.txt";
+ }
  String[] perms(){return Build.VERSION.SDK_INT>=31?new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT}:new String[]{Manifest.permission.ACCESS_FINE_LOCATION};}boolean allowed(){for(String x:perms())if(checkSelfPermission(x)!=PackageManager.PERMISSION_GRANTED)return false;return true;}
  void scan(){if(a==null||!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)){connection.setText("BLE unavailable");return;}if(!a.isEnabled()){startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));return;}if(!allowed()){requestPermissions(perms(),BLE);return;}scanner=a.getBluetoothLeScanner();if(scanner==null)return;found.clear();devices.removeAllViews();scanning=true;connection.setText("Scanning...");scanner.startScan(Collections.singletonList(
      new ScanFilter.Builder().setServiceUuid(new ParcelUuid(BookUpload.SERVICE)).build()),
@@ -112,7 +196,7 @@ public class MainActivity extends Activity{
 
  void updateReaderButtons() {
   boolean idle = gatt != null && !controlBusy && !upload.busy();
-  sendBook.setEnabled(idle && BookUpload.find(gatt) != null);
+  sendBook.setEnabled(idle && selectedBook != null && BookUpload.find(gatt) != null);
   for (int i = 0; i < playbackButtons.getChildCount(); i++) {
    playbackButtons.getChildAt(i).setEnabled(idle && control != null);
   }
@@ -149,8 +233,9 @@ public class MainActivity extends Activity{
  }
 
  void sendSelectedBook() {
-  if (gatt == null || controlBusy || upload.busy() || BookUpload.find(gatt) == null) return;
-  File file = new File(getFilesDir(), "book.txt");
+  if (gatt == null || selectedBook == null || controlBusy || upload.busy()
+      || BookUpload.find(gatt) == null) return;
+  File file = selectedBook.file;
   if (!file.isFile() || file.length() == 0 || file.length() > BookUpload.MAX_BYTES) {
    uploadStatus.setText("Choose a nonempty plain-text file up to 128 KiB.");
    return;

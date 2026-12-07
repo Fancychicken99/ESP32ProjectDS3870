@@ -50,8 +50,10 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
 2. On the phone, open **RSVP Reader Demo**, turn on Bluetooth, and allow the
    requested permissions. On Android 10 or 11, turn on Location for scanning.
 3. Tap **Find nearby readers** and connect to **DS3870 Reader**.
-4. Choose a short ASCII `.txt` file and set the pace and focus color. Tap
-   **Upload to reader**. A verified upload starts playback automatically.
+4. In **Library**, use **Import a text file** to save a short ASCII `.txt`
+   file on the phone, or use **Choose from library** to select a saved book.
+   Set the pace and focus color, then tap **Upload to reader**. A verified
+   upload starts playback automatically.
 5. Check for white current-word text on a black background, one letter in the
    color shown by the selected phone swatch, and dim gray context on either
    side where space permits. Upload again to replay.
@@ -62,6 +64,12 @@ display on December 3, 2026.
 This demo holds the current file in PSRAM. The 128 KiB limit, ASCII display,
 and automatic playback are demo constraints. Playback and the book reset when
 power is removed. The joystick can remain disconnected.
+
+The phone library keeps imported copies and remembers the last selection
+between launches. To check it, import two stories, close and reopen the app,
+and switch between them using **Choose from library**. Reimporting the same
+file contents should leave one entry. The app also brings a previously saved
+story into the library when it upgrades from the single-book demo.
 
 ### Demo BLE upload protocol
 
