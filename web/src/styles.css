@@ -145,7 +145,15 @@ nav a[aria-current="page"], button[aria-pressed="true"], .you { background: #3c5
   background: conic-gradient(#334f37 25%, #28402f 0 50%, #334f37 0 75%, #28402f 0) 0 / 20px 20px;
   border: 1px solid var(--border);
 }
-.portrait .sprite { max-width: 10rem; margin: auto; }
+.bookworm {
+  display: block;
+  max-width: 10rem;
+  aspect-ratio: 60 / 52;
+  margin: auto;
+  background: url("./bookworm.png") no-repeat;
+  background-size: 300% 200%;
+  image-rendering: pixelated;
+}
 .items { display: grid; gap: 0.55rem; }
 .item { border: 1px solid var(--border); padding: 0.45rem 0.55rem; }
 .item h3 { margin-bottom: 0.35rem; }

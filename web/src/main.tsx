@@ -9,29 +9,10 @@ const palette: Record<string, string> = {
   T: "#62b8a5", b: "#52332d",
 };
 
-const bookworm = [
-  "................",
-  ".........xxxxx..",
-  "........xPPPSSx.",
-  ".......xPPPPSSSx",
-  ".......xPSxSxSSx",
-  ".......xPSwSwSSx",
-  "........xSSbSSx.",
-  "........xCSSCx..",
-  "..xx....xPSSxkk.",
-  ".xPPx..xPSSxKjk.",
-  ".xPSSxxPSSxKKjk.",
-  "..xSSCSSSxKKKk..",
-  "...xxxxxxkkkk...",
-  "...xwwxxwwwwx...",
-  "....xggxxggx....",
-  ".....xxxxxx.....",
-];
-
 const wormColors = {
-  Moss: { P: "#b7db85", S: "#78aa58", C: "#527a42" },
-  Peach: { P: "#ffbb9a", S: "#e88871", C: "#a64f54" },
-  Lavender: { P: "#d9c4ff", S: "#ac8fe2", C: "#735aa6" },
+  Moss: { swatch: "#91bf5e", position: "0%" },
+  Peach: { swatch: "#ec927a", position: "50%" },
+  Lavender: { swatch: "#b49ae6", position: "100%" },
 };
 type WormColor = keyof typeof wormColors;
 
@@ -85,16 +66,13 @@ function Dashboard({ route }: { route: string }) {
   const sessionDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
     .format(new Date(session.startedAt));
   const [wormColor, setWormColor] = useState(loadWormColor);
+  // Keep the original storage key so existing gear selections carry over.
   const [equipped, setEquipped] = useState(() => localStorage.getItem("rsvp-worm-cloak") === "true");
   const [metric, setMetric] = useState<"books" | "time">("books");
   const [optedIn, setOptedIn] = useState(false);
   const [savedTotals, setSavedTotals] = useState<ReadingTotals | null>();
   const overview = route === "#dashboard";
-  const wearingCloak = equipped && finished;
-  const wormPalette = {
-    ...palette, ...wormColors[wormColor],
-    ...(wearingCloak ? { K: "#287b77", k: "#101329", j: "#e9ae53" } : {}),
-  };
+  const wearingVest = equipped && finished;
 
   useEffect(() => {
     localStorage.setItem("rsvp-worm-color", wormColor);
@@ -177,8 +155,9 @@ function Dashboard({ route }: { route: string }) {
           <h2 id="wardrobe-title">Wardrobe</h2>
           <div className="wardrobe">
             <div className="portrait">
-              <Sprite rows={bookworm} colors={wormPalette}
-                label={`${wormColor} bookworm${wearingCloak ? " wearing the Traveler Cloak" : ""}`} />
+              <span className="bookworm" role="img"
+                aria-label={`${wormColor} bookworm${wearingVest ? " wearing the Traveler Vest" : ""}`}
+                style={{ backgroundPosition: `${wormColors[wormColor].position} ${wearingVest ? "100%" : "0%"}` }} />
             </div>
             <div className="items">
               <fieldset className="item worm-colors">
@@ -187,17 +166,17 @@ function Dashboard({ route }: { route: string }) {
                   <label key={color}>
                     <input type="radio" name="worm-color" value={color}
                       checked={wormColor === color} onChange={() => setWormColor(color)} />
-                    <span className="color-chip" style={{ background: wormColors[color].S }} aria-hidden="true" />
+                    <span className="color-chip" style={{ background: wormColors[color].swatch }} aria-hidden="true" />
                     {color}
                   </label>
                 ))}
               </fieldset>
               <div className="item">
-                <h3>Traveler Cloak</h3>
+                <h3>Traveler Vest</h3>
                 {finished ? (
                   <button type="button" aria-pressed={equipped}
                     onClick={() => setEquipped(!equipped)}>
-                    {equipped ? "Remove cloak" : "Equip cloak"}
+                    {equipped ? "Remove vest" : "Equip vest"}
                   </button>
                 ) : <p>Finish your first book</p>}
               </div>
