@@ -1,0 +1,4 @@
+<resources>
+    <string name="com_auth0_domain" translatable="false">dev-5c41oxgrvozdox1s.us.auth0.com</string>
+    <string name="com_auth0_client_id" translatable="false">IKW4IROs3HsIz5dmU0HD1snDxRQ7xMJ2</string>
+</resources>

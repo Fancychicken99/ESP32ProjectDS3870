@@ -12,6 +12,8 @@ public class MainActivity extends Activity{
  Button importBook;
  final java.util.concurrent.ExecutorService documentWorker =
      java.util.concurrent.Executors.newSingleThreadExecutor();
+ final java.util.concurrent.ExecutorService websiteWorker =
+     java.util.concurrent.Executors.newSingleThreadExecutor();
  Button sendBook;
  TextView uploadStatus;
  static final UUID CONTROL = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2");
@@ -107,6 +109,40 @@ public class MainActivity extends Activity{
  finishedStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  b=btn("View finished books");c.addView(b);
  b.setOnClickListener(v -> showFinishedBooks());
+ Button syncWebsite = btn("Sign in and upload finished books");
+ c.addView(syncWebsite);
+ TextView websiteStatus = txt(c, "Upload books saved on this phone to your RSVP Reader account.",
+     13, 0xff53627a, false);
+ websiteStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+ syncWebsite.setOnClickListener(v -> {
+  syncWebsite.setEnabled(false);
+  websiteWorker.execute(() -> {
+   List<FinishedBooks.FinishedBook> books;
+   try {
+    books = finishedBooks.books();
+   } catch (android.database.SQLException error) {
+    runOnUiThread(() -> {
+     websiteStatus.setText("Could not read saved books. Try again.");
+     syncWebsite.setEnabled(true);
+    });
+    return;
+   }
+   runOnUiThread(() -> {
+    if (isFinishing() || isDestroyed()) return;
+    if (books.isEmpty()) {
+     websiteStatus.setText("No finished books saved on this phone.");
+     syncWebsite.setEnabled(true);
+     return;
+    }
+    websiteStatus.setText("Opening website sign-in…");
+    WebsiteSync.start(this, websiteWorker, books, result -> {
+     if (isFinishing() || isDestroyed()) return;
+     websiteStatus.setText(result);
+     syncWebsite.setEnabled(true);
+    });
+   });
+  });
+ });
  updateReaderButtons();
  }
  void addFocusSwatches(LinearLayout parent) {
@@ -694,5 +730,5 @@ public class MainActivity extends Activity{
   }
  };
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] x){super.onRequestPermissionsResult(r,p,x);if(r==BLE){if(allowed())scan();else Toast.makeText(this,"Bluetooth permission required",1).show();}}
- @Override protected void onDestroy(){documentWorker.shutdownNow();closeReader();finishedBooks.close();xpLedger.close();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
+ @Override protected void onDestroy(){documentWorker.shutdownNow();websiteWorker.shutdownNow();closeReader();finishedBooks.close();xpLedger.close();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
 }

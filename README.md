@@ -153,6 +153,24 @@ For a multipart document, finish and sync only its first part and verify the
 whole book is absent. Finish and sync the remaining parts and verify it appears
 once under the original title.
 
+### Upload finished books to the website
+
+Under **Check in**, use **Sign in and upload finished books** after syncing
+the ESP32 records to the phone. Sign in with the same account you use on the
+website. Each upload leaves the local bookshelf intact, so a failed upload
+can be retried. The website counts each distinct book once.
+
+The Auth0 **RSVP Android** Native app must allow the following callback URL:
+
+```text
+edu.tntech.ds3870.rsvpreaders.demo://dev-5c41oxgrvozdox1s.us.auth0.com/android/edu.tntech.ds3870.rsvpreaders.demo/callback
+```
+
+The app requests the `https://rsvp-reader-api.ds3870` API audience. The server
+needs migration 006 and the finished-book upload endpoint before testing the
+whole flow. Upload the same book twice and verify that the account’s website
+bookshelf shows one spine for it.
+
 ### Bookworm’s reading room
 
 Open **Bookworm’s reading room** from **Companion**. The shelf shows one

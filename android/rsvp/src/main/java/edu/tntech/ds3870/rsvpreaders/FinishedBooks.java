@@ -107,28 +107,49 @@ final class FinishedBooks extends SQLiteOpenHelper {
         }
     }
 
-    List<String> descriptions() {
-        List<String> books = new ArrayList<>();
+    static final class FinishedBook {
+        final String id, title;
+        final long seconds, receivedAt;
+
+        FinishedBook(String id, String title, long seconds, long receivedAt) {
+            this.id = id;
+            this.title = title;
+            this.seconds = seconds;
+            this.receivedAt = receivedAt;
+        }
+    }
+
+    List<FinishedBook> books() {
+        List<FinishedBook> books = new ArrayList<>();
         try (Cursor cursor = getReadableDatabase().rawQuery(
-                "SELECT title, checksum, seconds FROM ("
-                + " SELECT titles.title AS title, c.checksum AS checksum, c.seconds AS seconds,"
+                "SELECT id, title, checksum, seconds, finished_at FROM ("
+                + " SELECT printf('part-%08x-%d', c.checksum & 4294967295, c.bytes) AS id,"
+                + " titles.title AS title, c.checksum AS checksum, c.seconds AS seconds,"
                 + " c.received_at AS finished_at FROM completions c LEFT JOIN titles USING(checksum, bytes)"
                 + " WHERE NOT EXISTS (SELECT 1 FROM document_parts p"
                 + " WHERE p.checksum = c.checksum AND p.bytes = c.bytes)"
                 + " UNION ALL"
-                + " SELECT d.title, 0, SUM(c.seconds), MAX(c.received_at)"
+                + " SELECT d.id, d.title, 0, SUM(c.seconds), MAX(c.received_at)"
                 + " FROM documents d JOIN document_parts p ON p.document_id = d.id"
                 + " LEFT JOIN completions c ON p.checksum = c.checksum AND p.bytes = c.bytes"
                 + " GROUP BY d.id, d.title HAVING COUNT(c.bytes) = COUNT(*)"
                 + ") ORDER BY finished_at DESC", null)) {
             while (cursor.moveToNext()) {
-                String title = cursor.isNull(0)
-                        ? String.format(Locale.ROOT, "Reader book %08x", cursor.getInt(1))
-                        : cursor.getString(0);
-                long seconds = cursor.getLong(2);
-                books.add(title + " — " + seconds / 60 + " min " + seconds % 60 + " sec active");
+                String title = cursor.isNull(1)
+                        ? String.format(Locale.ROOT, "Reader book %08x", cursor.getInt(2))
+                        : cursor.getString(1);
+                books.add(new FinishedBook(cursor.getString(0), title, cursor.getLong(3), cursor.getLong(4)));
             }
         }
         return books;
+    }
+
+    List<String> descriptions() {
+        List<String> descriptions = new ArrayList<>();
+        for (FinishedBook book : books()) {
+            descriptions.add(book.title + " — " + book.seconds / 60 + " min "
+                    + book.seconds % 60 + " sec active");
+        }
+        return descriptions;
     }
 }
