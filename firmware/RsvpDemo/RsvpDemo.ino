@@ -4,28 +4,18 @@
 #include <esp_heap_caps.h>
 
 #include "ReaderDisplay.h"
+#include "ReaderStore.h"
 
 constexpr char kName[] = "DS3870 Reader";
 constexpr char kService[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a0";
 constexpr char kUpload[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a1";
 constexpr char kControl[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2";
-constexpr size_t kMaxBook = 128 * 1024;
-constexpr uint32_t kChecksumStart = 0x811c9dc5;
 constexpr uint8_t kReady = 3;
 constexpr uint8_t kRejected = 4;
-
-struct Book {
-  char *bytes = nullptr;
-  size_t size = 0;
-  uint16_t wpm = 300;
-  uint8_t red = 227;
-  uint8_t green = 75;
-  uint8_t blue = 95;
-  uint8_t font = 3;
-  uint8_t textSize = 1;
-};
+constexpr uint32_t kCheckpointInterval = 15000;
 
 Book incoming, pending, reading;
+ReaderStore store;
 SemaphoreHandle_t bookMutex;
 QueueHandle_t commands;
 bool bookAvailable = false;  // Guarded by bookMutex and remains true until reset.
@@ -33,6 +23,7 @@ size_t received = 0;
 uint32_t expectedChecksum = 0, checksum = kChecksumStart;
 size_t cursor = 0, shownStart = 0, shownEnd = 0;
 uint32_t nextWordAt = 0;
+uint32_t lastCheckpointAt = 0;
 bool playing = false;
 bool reversed = false;
 bool finished = false;
@@ -107,13 +98,17 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
       }
       if (hasText) {
         xSemaphoreTake(bookMutex, portMAX_DELAY);
-        free(pending.bytes);
-        xQueueReset(commands);
-        pending = incoming;
-        bookAvailable = true;
-        incoming = {};
+        if (!store.available() || store.replace(incoming, checksum)) {
+          free(pending.bytes);
+          xQueueReset(commands);
+          pending = incoming;
+          bookAvailable = true;
+          incoming = {};
+          result = kReady;
+        } else {
+          Serial.println("Could not save uploaded book. Keeping the current book.");
+        }
         xSemaphoreGive(bookMutex);
-        result = kReady;
       }
     }
 
@@ -177,6 +172,13 @@ UploadCallbacks uploadCallbacks;
 ReaderCallbacks readerCallbacks;
 ControlCallbacks controlCallbacks;
 
+void drawCurrentWord();
+
+void showStoryBoundary() {
+  displayMessage(reversed ? "Start of story" : "Story finished",
+                 "Tap Reverse, then Play, or Restart");
+}
+
 void setup() {
   Serial.begin(115200);
   displayBegin();
@@ -186,6 +188,23 @@ void setup() {
   if (!bookMutex || !commands) {
     displayMessage("Startup failed", "Could not allocate memory");
     return;
+  }
+
+  if (store.begin()) {
+    ResumePoint saved;
+    if (store.load(reading, saved)) {
+      bookAvailable = true;
+      shownStart = saved.start;
+      cursor = shownEnd = saved.end;
+      reversed = saved.reversed;
+      finished = saved.finished;
+      if (finished) showStoryBoundary();
+      else if (shownEnd) drawCurrentWord();
+      else displayMessage("Saved book ready", "Tap Play on your phone");
+    }
+  } else {
+    Serial.println("Reader storage unavailable. Uploads will be held in memory only.");
+    displayMessage("Reader storage unavailable", "Uploads will reset on power loss");
   }
 
   BLEDevice::init(kName);
@@ -212,6 +231,17 @@ void setup() {
 void drawCurrentWord() {
   displayWord(reading.bytes, reading.size, shownStart, shownEnd,
               reading.red, reading.green, reading.blue, reading.font, reading.textSize);
+}
+
+void checkpoint() {
+  if (!reading.bytes || !store.available()) return;
+  xSemaphoreTake(bookMutex, portMAX_DELAY);
+  // A pending upload has already selected a different book on disk.
+  if (!pending.bytes && !store.checkpoint(reading, {static_cast<uint32_t>(shownStart),
+          static_cast<uint32_t>(shownEnd), reversed, finished})) {
+    Serial.println("Could not save the reader position.");
+  }
+  xSemaphoreGive(bookMutex);
 }
 
 void applyCommand(const Command &command, uint32_t now) {
@@ -273,12 +303,17 @@ void loop() {
     reversed = finished = false;
     playing = true;
     nextWordAt = millis();
+    lastCheckpointAt = nextWordAt;
     Serial.printf("Verified %u bytes at %u WPM\n",
                   static_cast<unsigned>(reading.size), reading.wpm);
   }
 
   const uint32_t now = millis();
-  for (size_t i = 0; i < count; ++i) applyCommand(batch[i], now);
+  bool savePosition = false;
+  for (size_t i = 0; i < count; ++i) {
+    applyCommand(batch[i], now);
+    savePosition |= batch[i].action != Action::Play;
+  }
   if (playing && static_cast<int32_t>(now - nextWordAt) >= 0) {
     if (reversed) {
       cursor = previousWordStart(shownEnd ? shownStart : reading.size);
@@ -289,15 +324,20 @@ void loop() {
       playing = false;
       finished = true;
       cursor = shownEnd;
-      displayMessage(reversed ? "Start of story" : "Story finished",
-                     "Tap Reverse, then Play, or Restart");
+      showStoryBoundary();
+      savePosition = true;
     } else {
       shownStart = cursor;
       while (cursor < reading.size && !separator(reading.bytes[cursor])) ++cursor;
       shownEnd = cursor;
       drawCurrentWord();
       nextWordAt = now + 60000u / reading.wpm;
+      savePosition |= now - lastCheckpointAt >= kCheckpointInterval;
     }
+  }
+  if (savePosition) {
+    checkpoint();
+    lastCheckpointAt = now;
   }
   delay(5);
 }

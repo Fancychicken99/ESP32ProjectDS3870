@@ -61,9 +61,21 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
 The project owner confirmed the 180-degree screen orientation on the physical
 display on December 3, 2026.
 
-This demo holds the current file in PSRAM. The 128 KiB limit, ASCII display,
-and automatic playback are demo constraints. Playback and the book reset when
-power is removed. The joystick can remain disconnected.
+The reader plays from PSRAM and keeps one verified book in the existing
+FFat partition. A replacement only becomes active after its flash copy
+passes the checksum check. The firmware can initialize an entirely erased
+filesystem partition. If storage cannot mount, uploads still play from
+memory and the startup display and USB serial report the fallback.
+The 128 KiB transfer limit and ASCII display still apply. The joystick can
+remain disconnected.
+
+After a reset, the saved book opens paused at the last checkpoint. Press
+**Play** to continue. The reader checkpoints every 15 seconds during
+playback and on Pause, Restart, Reverse, profile changes, and story boundaries.
+An unexpected unplug can lose up to about 15 seconds of position.
+To verify on the board, upload a story, pause on a word, reset the reader,
+and check that the same word and profile return. Reconnect and tap **Play**.
+USB serial at 115200 baud reports measured free and total filesystem bytes.
 
 The phone library keeps imported copies and remembers the last selection
 between launches. To check it, import two stories, close and reopen the app,

@@ -64,9 +64,11 @@ choosing the next feature; if no objective is given, ask what to work on next.
 - The reader advertises as `DS3870 Reader`. Keep its file transfer protocol in
   `README.md`, `RsvpDemo.ino`, and `BookUpload.java` in sync. The demo verifies
   length and checksum before automatically playing the uploaded file.
-- The demo accepts short ASCII text up to 128 KiB and keeps it in PSRAM.
-  Resetting or unplugging the reader clears the uploaded book. The joystick
-  can stay disconnected for this demo.
+- The demo accepts short ASCII text up to 128 KiB and plays it from PSRAM.
+  It saves one book in the existing FFat partition and checkpoints position
+  and profile in Preferences. A saved book starts paused after reset.
+  If storage cannot mount, the current upload works in memory only.
+  The joystick can stay disconnected for this demo.
 - `firmware/RsvpDemo/DisplayPins.h` records the confirmed ST7789 wiring and
   panel settings. Keep the white-on-black palette, dim gray context, and
   phone-selected focus letter when changing the renderer.
@@ -94,7 +96,8 @@ Confirm course requirements before selecting hosting or accounts.
 - Keep device storage focused on reading and handoff. Budget separately for
   book files, resume settings, and queued progress. Measure the available
   filesystem space under the actual partition layout before choosing limits.
-  The demo's 128 KiB upload limit is a PSRAM limit, not a flash storage budget.
+  The demo's 128 KiB upload limit is independent of usable filesystem capacity.
+  Read the actual capacity over USB serial before planning additional quotas.
 - Plan an ESP32 storage view in the phone app. Report the reader's measured
   used and free persistent storage and check the converted book size before
   upload. Show when the reported storage was last checked.
