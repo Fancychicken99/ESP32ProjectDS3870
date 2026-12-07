@@ -1,0 +1,15 @@
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#A4D69B</item>
+        <item name="android:colorControlActivated">#A4D69B</item>
+        <item name="android:colorControlHighlight">#55F6CE79</item>
+        <item name="android:colorButtonNormal">#1F3A30</item>
+        <item name="android:colorEdgeEffect">#A4D69B</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:navigationBarColor">#102720</item>
+        <item name="android:statusBarColor">#102720</item>
+        <item name="android:textColorPrimary">#F4E5C4</item>
+        <item name="android:textColorSecondary">#C2D1B0</item>
+        <item name="android:windowBackground">#142B28</item>
+    </style>
+</resources>

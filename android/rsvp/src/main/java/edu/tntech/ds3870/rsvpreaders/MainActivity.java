@@ -1,7 +1,9 @@
 package edu.tntech.ds3870.rsvpreaders;
 import android.Manifest;import android.app.Activity;import android.bluetooth.*;import android.bluetooth.le.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.Color;import android.graphics.Typeface;import android.graphics.drawable.GradientDrawable;import android.net.Uri;import android.os.*;import android.provider.OpenableColumns;import android.widget.*;import java.io.*;import java.util.*;
 public class MainActivity extends Activity{
- static final int PICK=10,BLE=11,RED=0xffe34b5f; BluetoothAdapter a;BluetoothLeScanner scanner;BluetoothGatt gatt;boolean scanning;Map<String,BluetoothDevice> found=new LinkedHashMap<>();LinearLayout devices;TextView connection,bookLabel,paceLabel;SeekBar pace;Spinner outfit;LinearLayout swatches;int focusColor=RED;
+ static final int PICK=10,BLE=11,RED=0xffe34b5f;
+ static final int INK=0xfff4e5c4,MUTED=0xffc2d1b0,BORDER=0xff91a275,GOLD=0xfff6ce79,PANEL=0xff142b26,RAISED=0xff1f3a30;
+ BluetoothAdapter a;BluetoothLeScanner scanner;BluetoothGatt gatt;boolean scanning;Map<String,BluetoothDevice> found=new LinkedHashMap<>();LinearLayout devices;TextView connection,bookLabel,paceLabel;SeekBar pace;Spinner outfit;LinearLayout swatches;int focusColor=RED;
  final BookUpload upload = new BookUpload();
  BookLibrary library;
  XpLedger xpLedger;
@@ -23,8 +25,12 @@ public class MainActivity extends Activity{
  static final UUID FINISHED = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a6");
  static final UUID FINISHED_ACK = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a7");
  LinearLayout playbackButtons;
+ FocusColorWheel colorWheel;
  TextView playbackStatus;
  TextView profileStatus;
+ TextView companionProgress;
+ TextView companionStats;
+ TextView companionAchievements;
  TextView commandStatus;
  TextView storageStatus;
  Button checkStorage;
@@ -48,11 +54,11 @@ public class MainActivity extends Activity{
   target.setText("No response from reader. Reconnect before retrying.");
  };
  android.content.SharedPreferences prefs(){return getPreferences(0);}int dp(float n){return(int)(n*getResources().getDisplayMetrics().density+.5f);}
- @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff101827);getWindow().setNavigationBarColor(0xff101827);BluetoothManager m=getSystemService(BluetoothManager.class);a=m==null?null:m.getAdapter();library=new BookLibrary(getFilesDir());xpLedger=new XpLedger(this);finishedBooks=new FinishedBooks(this);build();restore();restoreLibrary();}
- TextView txt(LinearLayout p,String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,Typeface.BOLD);p.addView(t);return t;}
- Button btn(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);return b;}
- LinearLayout card(LinearLayout p,String title){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(14),dp(16),dp(14));GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(dp(14));c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(14),0,0);p.addView(c,lp);TextView h=txt(c,title,11,0xff557099,true);h.setPadding(0,0,0,dp(8));return c;}
- void build(){LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xfff4f6fa);setContentView(root);ScrollView s=new ScrollView(this);s.setBackgroundColor(0xfff4f6fa);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);root.addView(s,new LinearLayout.LayoutParams(-1,0,1));LinearLayout playbackDock=new LinearLayout(this);playbackDock.setOrientation(LinearLayout.VERTICAL);playbackDock.setPadding(dp(12),dp(6),dp(12),dp(8));playbackDock.setBackgroundColor(Color.WHITE);root.addView(playbackDock,new LinearLayout.LayoutParams(-1,-2));txt(playbackDock,"PLAYBACK",11,0xff557099,true);playbackButtons=new LinearLayout(this);playbackButtons.setOrientation(LinearLayout.HORIZONTAL);addPlaybackButton("Play",1);addPlaybackButton("Pause",2);addPlaybackButton("Reverse",5);playbackDock.addView(playbackButtons);playbackStatus=txt(playbackDock,"Connect and upload a book to begin.",13,0xff53627a,false);playbackStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,0xff16243a,true);txt(p,"Prepare a story, profile, and companion.",15,0xff617089,false);
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff102720);getWindow().setNavigationBarColor(0xff102720);BluetoothManager m=getSystemService(BluetoothManager.class);a=m==null?null:m.getAdapter();library=new BookLibrary(getFilesDir());xpLedger=new XpLedger(this);finishedBooks=new FinishedBooks(this);build();restore();restoreLibrary();}
+ TextView txt(LinearLayout p,String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);if(color==0xff16243a||color==Color.BLACK||color==Color.WHITE)color=INK;else if(color==0xff617089||color==0xff53627a||color==0xff587099)color=MUTED;else if(color==0xff557099)color=GOLD;t.setTextColor(color);t.setTypeface(Typeface.MONOSPACE,bold?Typeface.BOLD:Typeface.NORMAL);p.addView(t);return t;}
+ Button btn(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(INK);b.setTextSize(14);b.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);b.setMinHeight(dp(52));GradientDrawable fill=new GradientDrawable();fill.setColor(RAISED);fill.setCornerRadius(0);fill.setStroke(dp(1),BORDER);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x55f6ce79),fill,null));return b;}
+ LinearLayout card(LinearLayout p,String title){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(12),dp(10),dp(12),dp(12));GradientDrawable bg=new GradientDrawable();bg.setColor(PANEL);bg.setCornerRadius(0);bg.setStroke(dp(2),BORDER);c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(14),0,0);p.addView(c,lp);TextView h=txt(c,title,12,GOLD,true);h.setPadding(dp(10),dp(6),dp(10),dp(6));h.setBackgroundColor(0xff2b4937);return c;}
+ void build(){LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff2c5249,0xff263e33,0xff142b28}));setContentView(root);ScrollView s=new ScrollView(this);s.setFillViewport(true);s.setBackgroundColor(Color.TRANSPARENT);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);root.addView(s,new LinearLayout.LayoutParams(-1,0,1));LinearLayout playbackDock=new LinearLayout(this);playbackDock.setOrientation(LinearLayout.VERTICAL);playbackDock.setPadding(dp(12),dp(6),dp(12),dp(8));GradientDrawable dock=new GradientDrawable();dock.setColor(PANEL);dock.setCornerRadius(0);dock.setStroke(dp(2),BORDER);playbackDock.setBackground(dock);root.addView(playbackDock,new LinearLayout.LayoutParams(-1,-2));txt(playbackDock,"PLAYBACK",12,GOLD,true);playbackButtons=new LinearLayout(this);playbackButtons.setOrientation(LinearLayout.HORIZONTAL);addPlaybackButton("Play",1);addPlaybackButton("Pause",2);addPlaybackButton("Reverse",5);playbackDock.addView(playbackButtons);playbackStatus=txt(playbackDock,"Connect and upload a book to begin.",13,0xff53627a,false);playbackStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,GOLD,true);txt(p,"Prepare a story, profile, and companion.",15,MUTED,false);
  LinearLayout c=card(p,"01  READER");connection=txt(c,"Reader not connected",16,0xff16243a,true);Button b=btn("Find nearby readers");c.addView(b);b.setOnClickListener(v->scan());devices=new LinearLayout(this);devices.setOrientation(1);c.addView(devices);
  checkStorage=btn("Check reader storage");c.addView(checkStorage);
  checkStorage.setOnClickListener(v -> readStorage());
@@ -87,7 +93,10 @@ public class MainActivity extends Activity{
  c=card(p,"04  COMPANION");
  b=btn("Open Bookworm’s reading room");c.addView(b);
  b.setOnClickListener(v -> startActivity(new Intent(this, ReadingRoomActivity.class)));
- txt(c,"Choose an outfit.",14,0xff53627a,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer","Cozy night","Golden star"}));c.addView(outfit);b=btn("Save companion outfit");c.addView(b);b.setOnClickListener(v->{prefs().edit().putInt("outfit",outfit.getSelectedItemPosition()).apply();Toast.makeText(this,"Outfit saved",0).show();});
+ txt(c,"Choose an outfit. Earn gear by reading.",14,MUTED,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer — finish 1 book","Cozy night — finish 5 books","Golden star — finish 10 books"}));c.addView(outfit);companionProgress=txt(c,"",14,GOLD,true);b=btn("Equip outfit");c.addView(b);b.setOnClickListener(v->equipSelectedOutfit());
+ companionStats=txt(c,"",14,INK,false);companionStats.setPadding(0,dp(12),0,0);
+ txt(c,"ACHIEVEMENTS",12,GOLD,true).setPadding(0,dp(12),0,dp(4));companionAchievements=txt(c,"",13,MUTED,false);
+ refreshCompanionProgress();
  c=card(p,"05  CHECK IN");
  xpTotal=txt(c,"",16,0xff16243a,true);
  updateXpTotal();
@@ -138,6 +147,14 @@ public class MainActivity extends Activity{
  updateReaderButtons();
  }
  void addFocusSwatches(LinearLayout parent) {
+  colorWheel = new FocusColorWheel(this, focusColor, color -> {
+   focusColor = color;
+   prefs().edit().putInt("focus", color).apply();
+   updateSwatches();
+  });
+  LinearLayout.LayoutParams wheelSize = new LinearLayout.LayoutParams(-1, dp(220));
+  wheelSize.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+  parent.addView(colorWheel, wheelSize);
   swatches = new LinearLayout(this);
   String[] names = {"Red", "Blue", "Green", "Purple"};
   int[] colors = {RED, 0xff2878e3, 0xff16865b, 0xff713dc4};
@@ -169,11 +186,12 @@ public class MainActivity extends Activity{
    swatch.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
    GradientDrawable fill = new GradientDrawable();
    fill.setColor(color);
-   fill.setCornerRadius(dp(8));
-   if (selected) fill.setStroke(dp(3), 0xff16243a);
+   fill.setCornerRadius(0);
+   fill.setStroke(dp(selected ? 3 : 1), selected ? GOLD : BORDER);
    swatch.setBackground(new android.graphics.drawable.RippleDrawable(
      android.content.res.ColorStateList.valueOf(0x33000000), fill, null));
   }
+  if (colorWheel != null) colorWheel.setColor(focusColor);
  }
 
  Spinner addProfilePicker(LinearLayout parent, String label, String[] options,
@@ -481,6 +499,7 @@ public class MainActivity extends Activity{
  }
 
  void finishCompletionSync() {
+  refreshCompanionProgress();
   if (receivedCompletions == 0) {
    finishPlaybackCommand("No new reading records.");
   } else if (receivedCompletions == 1) {
@@ -488,6 +507,65 @@ public class MainActivity extends Activity{
   } else {
    finishPlaybackCommand(receivedCompletions + " new reading records saved.");
   }
+ }
+
+ int outfitUnlockRequirement(int selection) {
+  if (selection <= 0) return 0;
+  if (selection == 1) return 1;
+  if (selection == 2) return 5;
+  return 10;
+ }
+
+ void equipSelectedOutfit() {
+  int selection = outfit.getSelectedItemPosition();
+  int finished = 0;
+  try { finished = finishedBooks.books().size(); }
+  catch (android.database.SQLException error) {
+   companionProgress.setText("Reading rewards are unavailable right now.");
+   return;
+  }
+  int needed = outfitUnlockRequirement(selection);
+  if (finished < needed) {
+   companionProgress.setText("Finish " + (needed - finished) + " more book"
+       + (needed - finished == 1 ? "" : "s") + " to unlock this outfit.");
+   outfit.setSelection(prefs().getInt("outfit", 0));
+   return;
+  }
+  prefs().edit().putInt("outfit", selection).apply();
+  companionProgress.setText("Equipped: " + new String[]{"Classic reader", "Explorer", "Cozy night", "Golden star"}[selection]);
+  Toast.makeText(this, "Outfit equipped", Toast.LENGTH_SHORT).show();
+ }
+
+ void refreshCompanionProgress() {
+  if (companionStats == null || companionAchievements == null) return;
+  try {
+   List<FinishedBooks.FinishedBook> books = finishedBooks.books();
+   int count = books.size();
+   long seconds = 0;
+   for (FinishedBooks.FinishedBook book : books) seconds += book.seconds;
+   long xp = xpLedger.total();
+   companionStats.setText("BOOKS FINISHED  " + count + "\nREADING TIME  "
+       + (seconds / 3600) + "h " + ((seconds / 60) % 60) + "m\nEXPERIENCE  " + xp + " XP");
+   companionAchievements.setText(achievementLine("First chapter", count >= 1, "Finish your first book") + "\n"
+       + achievementLine("Bookworm", count >= 5, "Finish 5 books") + "\n"
+       + achievementLine("One hour in", seconds >= 3600, "Read for 1 active hour") + "\n"
+       + achievementLine("Shelf builder", count >= 10, "Finish 10 books"));
+   int selected = Math.min(3, Math.max(0, prefs().getInt("outfit", 0)));
+   if (count < outfitUnlockRequirement(selected)) selected = 0;
+   outfit.setSelection(selected);
+   String[] labels = {"Classic reader", "Explorer", "Cozy night", "Golden star"};
+   int needed = outfitUnlockRequirement(selected);
+   companionProgress.setText("Equipped: " + labels[selected] + "  ·  "
+       + (selected == 3 ? "All outfits unlocked" : "Next outfit at " + outfitUnlockRequirement(selected + 1) + " books"));
+  } catch (android.database.SQLException error) {
+   companionStats.setText("Reading stats will appear after the first sync.");
+   companionAchievements.setText("Finish a story on the reader to earn achievements.");
+   companionProgress.setText("Classic reader equipped");
+  }
+ }
+
+ String achievementLine(String name, boolean earned, String goal) {
+  return (earned ? "[★] " : "[ ] ") + name + (earned ? " — earned" : " — " + goal);
  }
 
  void showFinishedBooks() {
@@ -539,6 +617,7 @@ public class MainActivity extends Activity{
     return;
    }
    updateXpTotal();
+   refreshCompanionProgress();
    if (BookUpload.writeWithResponse(gatt, xpAck, batch.acknowledgement())) {
     controlHandler.removeCallbacks(controlTimeout);
     controlHandler.postDelayed(controlTimeout, 8000);

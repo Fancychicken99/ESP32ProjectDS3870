@@ -28,7 +28,7 @@ JDK 17 and Android SDK Platform 35. Its debug APK is in
 
 ## RSVP file upload demo
 
-The demo pairs the `firmware/RsvpDemo` sketch with the **RSVP Reader Demo**
+The demo pairs the `firmware/RsvpDemo` sketch with the **RSVP Reader**
 app in `android/rsvp`. The app builds on the RSVP companion UI from GitHub
 `main` at `442b404`. Its separate app ID lets it install alongside the
 existing companion and LED apps.
@@ -47,7 +47,7 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
 115200 baud.
 
 1. Upload the sketch and reset the board if it stays in download mode.
-2. On the phone, open **RSVP Reader Demo**, turn on Bluetooth, and allow the
+2. On the phone, open **RSVP Reader**, turn on Bluetooth, and allow the
    requested permissions. On Android 10 or 11, turn on Location for scanning.
 3. Tap **Find nearby readers** and connect to **DS3870 Reader**.
 4. In **Library**, use **Import a document** to convert a TXT, DOCX, PDF,
@@ -60,6 +60,12 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
 
 The project owner confirmed the 180-degree screen orientation on the physical
 display on December 3, 2026.
+
+The phone reader UI uses the same forest green, cream, sage, and gold retro
+palette as the web dashboard. The focus letter color can be chosen with the
+full color wheel or a quick swatch. The companion panel shows locally synced
+finished-book counts, active reading time, XP, earned achievements, and outfits
+that unlock as reading milestones are reached.
 
 The reader plays from PSRAM and keeps one verified book in the existing
 FFat partition. A replacement only becomes active after its flash copy

@@ -12,6 +12,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -26,7 +27,9 @@ import java.util.List;
 public final class ReadingRoomActivity extends Activity {
     private static final int BOOKS_PER_SHELF = 24;
     private static final String MOTION_SETTING = "room_reduced_motion";
-    private static final int INK = 0xff27342e;
+    private static final int INK = 0xfff4e5c4;
+    private static final int BORDER = 0xff91a275;
+    private static final int RAISED = 0xff1f3a30;
 
     private List<String> books = Collections.emptyList();
     private TextView shelfPosition;
@@ -67,7 +70,8 @@ public final class ReadingRoomActivity extends Activity {
         }
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xfff5efdf);
+        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xff2c5249, 0xff263e33, 0xff142b28}));
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(20), dp(16), dp(20), dp(20));
@@ -131,6 +135,9 @@ public final class ReadingRoomActivity extends Activity {
         reducedMotion.setText("Reduce room motion");
         reducedMotion.setTextColor(INK);
         reducedMotion.setTextSize(16);
+        reducedMotion.setTypeface(Typeface.MONOSPACE);
+        reducedMotion.setThumbTintList(android.content.res.ColorStateList.valueOf(0xffa4d69b));
+        reducedMotion.setTrackTintList(android.content.res.ColorStateList.valueOf(BORDER));
         reducedMotion.setMinHeight(dp(48));
         reducedMotion.setChecked(getPreferences(MODE_PRIVATE).getBoolean(MOTION_SETTING, false));
         reducedMotion.setOnCheckedChangeListener((view, checked) -> {
@@ -199,7 +206,7 @@ public final class ReadingRoomActivity extends Activity {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(INK);
-        if (bold) view.setTypeface(null, Typeface.BOLD);
+        view.setTypeface(Typeface.MONOSPACE, bold ? Typeface.BOLD : Typeface.NORMAL);
         view.setPadding(0, dp(8), 0, dp(8));
         page.addView(view);
         return view;
@@ -210,6 +217,15 @@ public final class ReadingRoomActivity extends Activity {
         button.setText(title);
         button.setAllCaps(false);
         button.setMinHeight(dp(48));
+        button.setTextColor(INK);
+        button.setTextSize(14);
+        button.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(RAISED);
+        fill.setCornerRadius(0);
+        fill.setStroke(dp(1), BORDER);
+        button.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x55f6ce79), fill, null));
         button.setOnClickListener(view -> action.run());
         page.addView(button);
         return button;
@@ -245,7 +261,7 @@ public final class ReadingRoomActivity extends Activity {
             super.onDraw(canvas);
             canvas.save();
             canvas.scale(getWidth() / 390f, getHeight() / 164f);
-            paint.setColor(Color.WHITE);
+            paint.setColor(0xff142b28);
             canvas.drawBitmap(room, null, roomBounds, paint);
             for (int i = 0; i < spines; i++) {
                 int x = 165 + (i % 12) * 15;
