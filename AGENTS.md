@@ -112,7 +112,8 @@ Confirm course requirements before selecting hosting or accounts.
   accent, and a clear full state such as `Sync to level up`. Draw it with
   lightweight display primitives outside the RSVP text area. Avoid large
   assets and constant redraws during reading.
-- The current XP implementation caps pending reward XP at 120 in a 16-byte
+- The current XP implementation caps pending reward XP at 500, earned over
+  15 active reading minutes at 1 XP per 1.8 seconds, in a 16-byte
   NVS record. The phone saves each sealed batch in SQLite before
   acknowledging it. Preserve retry safety and the versioned BLE format
   documented in the README. The reader also has a bounded completion queue

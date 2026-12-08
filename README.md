@@ -115,11 +115,17 @@ sections, and close it.
 
 ### Sync reading XP
 
-The segmented display meter earns one pending XP per second of active
-playback, up to 120. Reading can continue when it says **Sync to level up**.
+The segmented display meter earns one pending XP every 1.8 seconds of active
+playback, up to 500. An empty meter fills in 15 minutes of active reading.
+Paused time and uploads earn no XP. Reading can continue when it says
+**Sync to level up**, while further XP waits for a handoff.
 The phone's **Sync reading XP** button saves the batch in its local ledger
 before acknowledging it to the reader. Every 120 saved XP advances the
 local level. Retrying a check-in will not award the same batch twice.
+The level threshold remains 120 lifetime saved XP. The 500 XP meter is the
+pending handoff capacity. Existing pending and sealed batches retain their
+original point values after updating, so a partly filled meter can reach its
+cap sooner than 15 minutes. Android accepts both earlier and new batches.
 XP earned after the batch was sealed remains for the next check-in.
 Session history and repeat-reading totals are separate from XP.
 

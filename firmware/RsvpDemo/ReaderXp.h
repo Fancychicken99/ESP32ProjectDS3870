@@ -6,7 +6,8 @@
 
 class ReaderXp {
  public:
-  static constexpr uint16_t capacity = 120;
+  static constexpr uint16_t capacity = 500;
+  static constexpr uint32_t millisecondsPerPoint = 1800;
 
   void begin() {
     if (!prefs_.begin("rsvp-xp")) return;
@@ -30,9 +31,11 @@ class ReaderXp {
   void accrue(uint32_t elapsed) {
     if (!available_ || state_.xp == capacity) return;
     millis_ += elapsed;
-    const uint16_t gained = std::min<uint32_t>(millis_ / 1000, capacity - state_.xp);
-    millis_ %= 1000;
+    const uint16_t gained = std::min<uint64_t>(
+        millis_ / millisecondsPerPoint, capacity - state_.xp);
+    millis_ %= millisecondsPerPoint;
     state_.xp += gained;
+    if (state_.xp == capacity) millis_ = 0;
     dirty_ |= gained > 0;
   }
 
@@ -78,7 +81,7 @@ class ReaderXp {
 
   Preferences prefs_;
   State state_{};
-  uint32_t millis_ = 0;
+  uint64_t millis_ = 0;
   bool available_ = false;
   bool dirty_ = false;
 };

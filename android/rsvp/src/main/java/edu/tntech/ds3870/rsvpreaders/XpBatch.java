@@ -20,7 +20,7 @@ final class XpBatch {
         long device = packet.getLong(2);
         long sequence = Integer.toUnsignedLong(packet.getInt(10));
         int points = Short.toUnsignedInt(packet.getShort(14));
-        return device == 0 || sequence == 0 || points > 120 ? null
+        return device == 0 || sequence == 0 || points > 500 ? null
                 : new XpBatch(device, sequence, points);
     }
 
