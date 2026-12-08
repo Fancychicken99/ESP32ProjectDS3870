@@ -57,6 +57,11 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
    The upload bar and percentage count bytes acknowledged over BLE. At 100%,
    wait for the verification message before using Play. A failed transfer
    keeps its last percentage visible beside the error.
+   The ESP32 shows a small bookworm reading an open book, an upload
+   percentage, and a verification state. The page-turn animation uses
+   lightweight shapes with updates every 750 ms. Reading stays paused
+   during transfer and the new book waits for Play after verification.
+   Disconnecting during upload shows **Upload stopped**.
 5. Check for white current-word text on a black background, one letter in the
    color shown by the selected phone swatch, and dim gray context on either
    side where space permits. Upload again to replay.

@@ -139,6 +139,51 @@ void displayXp(uint16_t pending, uint16_t capacity) {
 #endif
 }
 
+void displayUpload(uint8_t percent, bool verifying, bool pageTurn, bool firstFrame) {
+#ifdef RSVP_DISPLAY_CONFIGURED
+  const int center = screen.width() / 2;
+  const uint16_t cream = 0xf738, green = 0xa6b3, gold = 0xf66f;
+  if (firstFrame) {
+    screen.fillScreen(ST77XX_BLACK);
+    screen.setTextSize(2);
+    screen.setTextColor(cream);
+    screen.setCursor(center - 126, 18);
+    screen.print("Book upload in");
+    screen.setCursor(center - 48, 40);
+    screen.print("progress");
+  }
+  // Animate only this small book-and-worm region, leaving the text stable.
+  screen.fillRect(center - 60, 76, 120, 78, ST77XX_BLACK);
+  for (int i = 0; i < 4; ++i) {
+    screen.fillCircle(center - 35 + i * 16, 105, 11, green);
+  }
+  screen.fillCircle(center + 25, 91, 17, green);
+  screen.fillCircle(center + 29, 86, 3, ST77XX_BLACK);
+  screen.drawLine(center + 22, 99, center + 30, 99, ST77XX_BLACK);
+  screen.fillRect(center - 29, 117, 29, 29, cream);
+  screen.fillRect(center + 1, 117, 29, 29, cream);
+  screen.drawRect(center - 31, 115, 63, 33, gold);
+  screen.drawFastVLine(center, 117, 29, gold);
+  for (int y = 124; y < 142; y += 7) {
+    screen.drawFastHLine(center - 23, y, 17, kContext);
+    screen.drawFastHLine(center + 7, y, 17, kContext);
+  }
+  if (pageTurn) {
+    screen.fillTriangle(center, 117, center + 18, 110, center, 144, gold);
+  }
+  screen.fillRect(8, 164, screen.width() - 16, 55, ST77XX_BLACK);
+  screen.setTextSize(2);
+  screen.setTextColor(cream);
+  screen.setCursor(center - 24, 165);
+  screen.printf("%u%%", percent);
+  screen.drawRect(20, 188, screen.width() - 40, 12, green);
+  screen.fillRect(22, 190, (screen.width() - 44) * percent / 100, 8, gold);
+  screen.setTextSize(1);
+  screen.setCursor(center - (verifying ? 48 : 69), 210);
+  screen.print(verifying ? "Checking book..." : "Receiving from phone...");
+#endif
+}
+
 void displayMessage(const char *title, const char *detail) {
   Serial.printf("%s | %s\n", title, detail);
 #ifdef RSVP_DISPLAY_CONFIGURED

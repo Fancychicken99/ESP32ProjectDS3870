@@ -2,6 +2,7 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <esp_heap_caps.h>
+#include <atomic>
 
 #include "ReaderDisplay.h"
 #include "ReaderCompletions.h"
@@ -38,6 +39,8 @@ size_t cursor = 0, shownStart = 0, shownEnd = 0;
 uint32_t nextWordAt = 0;
 uint32_t lastCheckpointAt = 0;
 bool playing = false;
+// 0 is idle, 1..101 represent received 0..100%, 102 is verification.
+std::atomic<uint32_t> uploadScreen{0};
 bool reversed = false;
 bool finished = false;
 
@@ -95,6 +98,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
           expectedChecksum = readUint32(packet + 5);
           checksum = kChecksumStart;
           result = 1;
+          uploadScreen.store(1);
         }
       }
     } else if (count >= 2 && count <= 20 && packet[0] == 2 &&
@@ -105,6 +109,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
         checksum = (checksum ^ packet[i]) * 0x01000193;
       }
       result = 2;
+      uploadScreen.store(1 + received * 100 / incoming.size);
     } else if (count == 1 && packet[0] == 3 && incoming.bytes &&
                received == incoming.size && checksum == expectedChecksum) {
       bool hasText = false;
@@ -116,6 +121,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
         }
       }
       if (hasText) {
+        uploadScreen.store(102);
         incoming.checksum = checksum;
         xSemaphoreTake(bookMutex, portMAX_DELAY);
         if (!store.available() || store.replace(incoming, checksum)) {
@@ -125,6 +131,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
           bookAvailable = true;
           incoming = {};
           result = kReady;
+          uploadScreen.store(0);
         } else {
           Serial.println("Could not save uploaded book. Keeping the current book.");
         }
@@ -134,6 +141,7 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
 
     if (result == kRejected) {
       clearIncoming();
+      uploadScreen.store(0);
     }
     characteristic->setValue(&result, 1);
   }
@@ -173,7 +181,8 @@ class ControlCallbacks : public BLECharacteristicCallbacks {
               command.wpm >= 100 && command.wpm <= 700;
     }
     xSemaphoreTake(bookMutex, portMAX_DELAY);
-    if (valid && bookAvailable && xQueueSend(commands, &command, 0) == pdTRUE) {
+    if (valid && bookAvailable && uploadScreen.load() == 0 &&
+        xQueueSend(commands, &command, 0) == pdTRUE) {
       status = 1;
     }
     xSemaphoreGive(bookMutex);
@@ -184,6 +193,7 @@ class ControlCallbacks : public BLECharacteristicCallbacks {
 class ReaderCallbacks : public BLEServerCallbacks {
   void onDisconnect(BLEServer *server) override {
     clearIncoming();
+    uploadScreen.store(0);
     server->startAdvertising();
   }
 };
@@ -407,6 +417,8 @@ void applyCommand(const Command &command, uint32_t now) {
 }
 
 void loop() {
+  static bool showingUpload = false;
+  static uint32_t lastUploadFrame = 0;
   if (!bookMutex || !commands) {
     delay(100);
     return;
@@ -415,7 +427,7 @@ void loop() {
   size_t count = 0;
   const uint32_t now = millis();
   xSemaphoreTake(bookMutex, portMAX_DELAY);
-  if (playing && shownEnd) {
+  if (playing && shownEnd && uploadScreen.load() == 0) {
     const uint32_t elapsed = now - lastXpTick;
     xp.accrue(elapsed);
     activeMillis += elapsed;
@@ -429,6 +441,28 @@ void loop() {
     ++count;
   }
   xSemaphoreGive(bookMutex);
+  const uint32_t progress = uploadScreen.load();
+  if (progress && !next.bytes) {
+    if (!showingUpload) {
+      playing = false;
+      checkpoint();
+    }
+    if (!showingUpload || now - lastUploadFrame >= 750) {
+      displayUpload(progress == 102 ? 100 : progress - 1, progress == 102,
+                    (now / 750) % 2, !showingUpload);
+      lastUploadFrame = now;
+    }
+    showingUpload = true;
+    delay(5);
+    return;
+  }
+  if (showingUpload) {
+    showingUpload = false;
+    if (!next.bytes) {
+      displayMessage("Upload stopped", "Reconnect and send the book again");
+      shownXp = UINT16_MAX;
+    }
+  }
   if (next.bytes) {
     free(reading.bytes);
     reading = next;
