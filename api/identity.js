@@ -56,6 +56,28 @@ export function createReaderResolver(pool, env = process.env, verificationKey) {
       "SELECT reader_id FROM reader_identities WHERE issuer = ? AND subject = ?",
       [Buffer.from(OIDC_ISSUER), Buffer.from(claims.sub)],
     );
-    return identity ? { readerId: String(identity.reader_id) } : { status: 403 };
+    if (identity) return { readerId: String(identity.reader_id) };
+    if (env.OIDC_AUTO_PROVISION !== "true") return { status: 403 };
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const reader = await connection.query("INSERT INTO readers () VALUES ()");
+      await connection.query(
+        "INSERT INTO reader_identities (issuer, subject, reader_id) VALUES (?, ?, ?)",
+        [Buffer.from(OIDC_ISSUER), Buffer.from(claims.sub), reader.insertId],
+      );
+      await connection.commit();
+      return { readerId: String(reader.insertId) };
+    } catch (error) {
+      await connection.rollback();
+      if (error.code !== "ER_DUP_ENTRY") throw error;
+    } finally {
+      await connection.release();
+    }
+    const [created] = await pool.query(
+      "SELECT reader_id FROM reader_identities WHERE issuer = ? AND subject = ?",
+      [Buffer.from(OIDC_ISSUER), Buffer.from(claims.sub)],
+    );
+    return created ? { readerId: String(created.reader_id) } : { status: 403 };
   };
 }

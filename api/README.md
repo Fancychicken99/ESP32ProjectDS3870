@@ -71,3 +71,33 @@ version. Give the API database user `SELECT`, `INSERT`, and column-level
 `UPDATE (book_id)` on `phone_finished_books` for the idempotent write.
 Android sends the API access token to `POST /api/v1/finished-books`. See the
 [finished-book payload and acknowledgement](../docs/examples/reading-sync-api.md#finished-books-from-the-android-companion).
+
+## Production deployment
+
+The team site is `https://eyequeue.duckdns.org`, on Compute Engine VM
+`rsvp32` in `us-central1-c`, project number `149904001635`.
+Nginx serves `/var/www/html` and forwards API requests to the
+`rsvp-api.service` systemd service in `/srv/rsvp/api`.
+The root-only `/etc/rsvp-api.env` contains the runtime configuration.
+MariaDB uses the `rsvp_reader_prod` schema, selected with `DB_NAME`.
+Both Node and MariaDB listen on loopback.
+
+The service verifies Auth0 tokens with `AUTH_MODE=oidc`,
+`OIDC_ISSUER`, `OIDC_AUDIENCE`, and `OIDC_JWKS_URL`.
+`OIDC_AUTO_PROVISION=true` creates a reader for a newly authenticated account.
+Grant the service INSERT on `readers` and `reader_identities` for this mode.
+Community features also require INSERT on `reader_usernames`, INSERT and
+UPDATE on `reader_friendships`, and INSERT and DELETE on
+`leaderboard_opt_ins`.
+
+The release migration preserved the earlier `reader_handoffs` table and
+copied its records into `phone_finished_books`. Legacy `esp-` document
+prefixes were removed and standalone IDs changed to `part-` to match the
+current phone IDs. Existing records take precedence on duplicate imports.
+Future updates must preserve these records and apply pending migrations only.
+
+Backups of the preceding API, dashboard index, runtime environment, and SQL
+data are in the root-only `/var/backups/rsvp-*` directories. Verify
+`GET /healthz` returns `{"status":"ok"}` and protected API routes return
+401 without a token after updates. Complete the signed-in phone-to-dashboard
+retry check before treating the whole workflow as verified.

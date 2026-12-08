@@ -9,12 +9,13 @@ if (!DB_USER || !DB_PASSWORD) {
 }
 
 const pool = mariadb.createPool({
-  host: "127.0.0.1",
+  host: process.env.DB_HOST ?? "127.0.0.1",
   port: Number(process.env.DB_PORT ?? 3306),
-  database: "rsvp_reader_dev",
+  database: process.env.DB_NAME ?? "rsvp_reader_dev",
   user: DB_USER,
   password: DB_PASSWORD,
   connectionLimit: 3,
+  timezone: "+00:00",
 });
 const resolveReader = createReaderResolver(pool);
 const recordId = /^[A-Za-z0-9_-]{1,128}$/;
@@ -151,6 +152,11 @@ createServer(async (request, response) => {
 
   try {
     const url = new URL(request.url, "http://localhost");
+    if (request.method === "GET" && url.pathname === "/healthz") {
+      await pool.query("SELECT 1 FROM phone_finished_books LIMIT 1");
+      send(200, { status: "ok" });
+      return;
+    }
     const isCommunity = (request.method === "GET" && ["/api/v1/friends", "/api/v1/leaderboard"].includes(url.pathname))
       || (request.method === "POST" && ["/api/v1/friends", "/api/v1/friends/username", "/api/v1/leaderboard"].includes(url.pathname));
     const isSync = request.method === "POST" && request.url === "/api/v1/reading-sync";
