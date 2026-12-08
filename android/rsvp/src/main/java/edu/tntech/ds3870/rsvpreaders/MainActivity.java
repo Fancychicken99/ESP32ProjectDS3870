@@ -457,16 +457,25 @@ public class MainActivity extends Activity{
 
  void updateReaderButtons() {
   boolean idle = gatt != null && !controlBusy && !upload.busy();
-  sendBook.setEnabled(idle && selectedBook != null && BookUpload.find(gatt) != null);
-  readBook.setEnabled(selectedBook != null);
+  available(sendBook, gatt != null && selectedBook != null && BookUpload.find(gatt) != null, idle);
+  available(readBook, selectedBook != null, true);
+  available(chooseBook, !library.entries().isEmpty(), chooseBook.isEnabled());
+  boolean playbackAvailable = control != null && extras.hasLoadedBook();
+  playbackButtons.setVisibility(playbackAvailable ? android.view.View.VISIBLE : android.view.View.GONE);
   for (int i = 0; i < playbackButtons.getChildCount(); i++) {
    playbackButtons.getChildAt(i).setEnabled(idle && control != null);
   }
-  if (applyProfile != null) applyProfile.setEnabled(idle && control != null);
-  checkStorage.setEnabled(idle && storage != null);
-  if (syncXp != null) syncXp.setEnabled(idle && xpBatch != null && xpAck != null);
-  if (syncFinished != null) syncFinished.setEnabled(idle && finishedBatch != null && finishedAck != null);
+  available(applyProfile, playbackAvailable, idle);
+  available(checkStorage, storage != null, idle);
+  available(syncXp, xpBatch != null && xpAck != null, idle);
+  available(syncFinished, finishedBatch != null && finishedAck != null, idle);
   extras.update(idle);
+ }
+
+ static void available(Button button, boolean available, boolean idle) {
+  if (button == null) return;
+  button.setVisibility(available ? android.view.View.VISIBLE : android.view.View.GONE);
+  button.setEnabled(available && idle);
  }
 
  void syncFinishedBooks() {

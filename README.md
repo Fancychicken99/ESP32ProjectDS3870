@@ -312,6 +312,11 @@ tools** for phone reading, next-part transfer, progress refresh, bookmarks, and
 recaps. Upload messages, progress, connection guidance, and reader estimates
 appear together at the bottom of the section. Cancel upload appears during
 an active transfer. The playback dock remains available while scrolling.
+Reader-dependent buttons appear after connection and capability discovery.
+Playback and profile application require a loaded book on updated firmware;
+bookmarks require a matching selected book, and next-part transfer requires
+forward completion. Empty bookmark/library actions are hidden. Brief BLE
+requests disable visible actions in place to avoid layout changes during polling.
 
 The Android playback dock includes **←** and **→**. Each arrow pauses and
 moves exactly one word, keeping each word spelled normally. The arrows clamp

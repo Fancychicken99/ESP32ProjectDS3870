@@ -39,6 +39,7 @@ final class ReaderExtras {
     private TextView info;
     private TextView hint;
     private Button cancel, nextPart;
+    private Button reconnect, refresh, saveMark, marks, recap, timing;
     private Spinner countdown, chapter;
     private ReaderStatus status;
     private Runnable afterRead;
@@ -68,7 +69,7 @@ final class ReaderExtras {
     }
 
     void addConnection(LinearLayout parent) {
-        action(parent, "Connect to my reader", () -> {
+        reconnect = action(parent, "Connect to my reader", () -> {
             String address = app.prefs().getString("last_reader", "");
             if (address.isEmpty()) {
                 app.scan();
@@ -101,10 +102,10 @@ final class ReaderExtras {
         parent.removeView(app.readBook);
         tools.addView(app.readBook);
         nextPart = action(tools, "Send next part", this::sendNextPart);
-        action(tools, "Refresh reader progress", () -> requestInfo(null));
-        action(tools, "Save a bookmark", () -> requestInfo(this::saveBookmark));
-        action(tools, "Bookmarks", this::showBookmarks);
-        action(tools, "Session recap", () -> requestInfo(this::showRecap));
+        refresh = action(tools, "Refresh reader progress", () -> requestInfo(null));
+        saveMark = action(tools, "Save a bookmark", () -> requestInfo(this::saveBookmark));
+        marks = action(tools, "Bookmarks", this::showBookmarks);
+        recap = action(tools, "Session recap", () -> requestInfo(this::showRecap));
     }
 
     void addLibraryStatus(LinearLayout parent) {
@@ -123,7 +124,8 @@ final class ReaderExtras {
                 new String[]{"Off", "1 second", "2 seconds", "3 seconds"}, "reader_chapter", 1);
         action(parent, "Save named profile", this::saveProfile);
         action(parent, "Choose a reading profile", this::chooseProfile);
-        action(parent, "Apply countdown and reminder", this::applyTiming);
+        timing = action(parent, "Apply countdown and reminder", this::applyTiming);
+        app.updateReaderButtons();
     }
 
     void applyTiming() {
@@ -166,6 +168,10 @@ final class ReaderExtras {
                 status.checksum == selectedChecksum && status.bytes == selectedBytes;
     }
 
+    boolean hasLoadedBook() {
+        return characteristic == null ? app.control != null : status != null && status.loaded();
+    }
+
     void update(boolean idle) {
         if (hint == null) return;
         if (app.upload.busy()) hint.setText("Keep the reader nearby until verification finishes.");
@@ -175,7 +181,13 @@ final class ReaderExtras {
         else hint.setText("Ready to upload. The book waits for Play after transfer.");
         cancel.setEnabled(app.upload.busy());
         cancel.setVisibility(app.upload.busy() ? android.view.View.VISIBLE : android.view.View.GONE);
-        nextPart.setEnabled(idle && matches() && status.finished() && findNextPart() != null);
+        MainActivity.available(nextPart, matches() && status.finished() && findNextPart() != null, idle);
+        MainActivity.available(reconnect, app.gatt == null, true);
+        MainActivity.available(refresh, characteristic != null, idle);
+        MainActivity.available(saveMark, matches() && !status.finished(), idle);
+        MainActivity.available(marks, bookmarks().length() > 0, true);
+        MainActivity.available(recap, characteristic != null && hasLoadedBook(), idle);
+        MainActivity.available(timing, app.control != null && hasLoadedBook(), idle);
     }
 
     void connected(BluetoothGattService service) {
@@ -341,6 +353,7 @@ final class ReaderExtras {
                                 .put("position", place.position).put("note", text));
                         app.prefs().edit().putString("reader_bookmarks", all.toString()).apply();
                         info.setText("Bookmark saved on this phone.");
+                        app.updateReaderButtons();
                     } catch (JSONException error) { info.setText("Could not save the bookmark."); }
                 }).show();
     }
@@ -375,6 +388,7 @@ final class ReaderExtras {
                     .setNeutralButton("Delete", (choice, which) -> {
                         all.remove(index);
                         app.prefs().edit().putString("reader_bookmarks", all.toString()).apply();
+                        app.updateReaderButtons();
                     }).setNegativeButton("Cancel", null).show();
         }).setNegativeButton("Close", null).show();
     }
