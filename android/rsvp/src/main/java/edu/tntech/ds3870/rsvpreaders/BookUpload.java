@@ -106,7 +106,7 @@ final class BookUpload {
         if (connection == gatt && UPLOAD.equals(characteristic.getUuid())) {
             boolean accepted = result == BluetoothGatt.GATT_SUCCESS
                     && Arrays.equals(value, new byte[]{3});
-            stop(accepted ? "Book received. Playback starts on the reader."
+            stop(accepted ? "Book received. Tap Play when you’re ready."
                     : "Reader could not verify this book. Try a short plain-text file.");
         }
     }

@@ -53,7 +53,7 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
 4. In **Library**, use **Import a document** to convert a TXT, DOCX, PDF,
    or EPUB, or use **Choose from library** to select a saved book. Set the
    pace, focus color, font, and text size, then tap **Upload to reader**.
-   A verified upload starts playback automatically.
+   A verified upload waits on **Book ready**. Tap **Play** to begin reading.
 5. Check for white current-word text on a black background, one letter in the
    color shown by the selected phone swatch, and dim gray context on either
    side where space permits. Upload again to replay.
@@ -268,7 +268,7 @@ different font, size, pace, and focus color, then tap **Apply profile to
 reader**. Check that the paused word stays in place and uses the new styling.
 Tap Play and check that reading continues at the new pace.
 
-Upload starts playback automatically. The phone is the
+New uploads wait for **Play** before reading begins. The phone is the
 playback controller and the reader uses no physical buttons or joystick.
 Playback continues after a Bluetooth disconnect and can be controlled again
 after reconnecting.

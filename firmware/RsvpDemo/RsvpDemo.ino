@@ -435,9 +435,10 @@ void loop() {
     cursor = shownStart = shownEnd = 0;
     activeMillis = 0;
     reversed = finished = false;
-    playing = true;
-    nextWordAt = millis();
-    lastCheckpointAt = nextWordAt;
+    playing = false;
+    lastCheckpointAt = now;
+    displayMessage("Book ready", "Tap Play on your phone");
+    shownXp = UINT16_MAX;
     Serial.printf("Verified %u bytes at %u WPM\n",
                   static_cast<unsigned>(reading.size), reading.wpm);
   }
