@@ -63,7 +63,8 @@ choosing the next feature; if no objective is given, ask what to work on next.
 
 - The reader advertises as `DS3870 Reader`. Keep its file transfer protocol in
   `README.md`, `RsvpDemo.ino`, and `BookUpload.java` in sync. The demo verifies
-  length and checksum before automatically playing the uploaded file.
+  length and checksum before accepting the uploaded file. Keep it paused until
+  the user presses Play.
 - The demo accepts short ASCII text up to 128 KiB and plays it from PSRAM.
   It saves one book in the existing FFat partition and checkpoints position
   and profile in Preferences. A saved book starts paused after reset.
@@ -175,6 +176,17 @@ Confirm course requirements before selecting hosting or accounts.
   display. Record untested devices or paths in the handoff.
 
 ## Build and validation
+
+The final reading-tools implementation is in `ReaderExtras.java` and
+`ReaderStatus.java`. Keep the version-1 28-byte status characteristic `...63a8`,
+control opcodes 6–9, and upload cancellation opcode 4 consistent with the README.
+Word arrows and bookmark seeks pause playback. A reverse boundary is the start
+of the book and must never enable Send next part or count as forward completion.
+Bookmarks (200 maximum) and named profiles (30 maximum) are phone-local.
+Timing preferences persist on the reader. Recaps are connection-local estimates;
+durable XP and completions still use their existing acknowledged ledgers.
+`scripts/test-reader-qol.ps1` checks page/word boundaries and status validation
+using JDK 17 and a host C++ compiler. Physical observations remain separate.
 
 Check tool availability in the current environment. Prior Windows tools were
 installed in temporary folders and are not guaranteed to exist in a new session.

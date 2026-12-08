@@ -273,7 +273,7 @@ session. Play resumes from the current word, or starts the story from the
 beginning after either story boundary.
 While playing, Reverse takes effect at the next word. While paused, it changes
 the direction for the next Play. Playback stops at either end of the story.
-A new upload starts forward playback from the beginning. Test with
+A new upload waits for Play, with forward direction selected. Test with
 `one two three four five six` at 100 WPM and switch directions after a few words.
 
 Font IDs are 00 Arimo (Arial equivalent), 01 Gelasio (Georgia equivalent),
@@ -304,6 +304,109 @@ To verify on the display, upload a short story, pause on a word, choose a
 different font, size, pace, and focus color, then tap **Apply profile to
 reader**. Check that the paused word stays in place and uses the new styling.
 Tap Play and check that reading continues at the new pace.
+
+### Presentation reading tools
+
+The Android playback dock includes **←** and **→**. Each arrow pauses and
+moves exactly one word, keeping each word spelled normally. The arrows clamp
+at the beginning and end. **Reverse** still changes continuous playback direction.
+**Play countdown** and **Chapter reminder** independently offer Off or 1–3
+seconds. Countdown defaults to three seconds and chapter reminders to one.
+Apply them with **Apply countdown and reminder**, or apply the whole profile.
+The phone also applies timing after a verified upload. The reader saves timing
+in Preferences. Countdown and chapter banners earn no XP and Pause cancels them.
+
+- **Connect to my reader** remembers the last connected Bluetooth address.
+  Use nearby discovery again if that reader is unavailable.
+- **Choose a reading profile** offers Comfortable, Fast, and Context while
+  paused. Save up to 30 named profiles locally on the phone, then apply the
+  selected profile to the reader. Saving the same name replaces that preset.
+- The library groups multipart imports and sorts parts numerically. Selecting
+  a book moves its group to the top of the list on the next opening.
+  **Send next part** becomes available after the selected part finishes on the
+  reader. Finished-book records remain queued for the normal sync process.
+- Upload progress includes elapsed time and an approximate remaining time,
+  calculated from acknowledged bytes. **Cancel upload** stops before final
+  verification and keeps the previous verified book, paused. A transfer already
+  being verified must finish. Interrupted transfers can be retried from the start.
+- Remaining reading time appears on the phone and reader using remaining words
+  and selected WPM. These are estimates for the loaded part, excluding countdowns
+  and chapter pauses. Page numbers approximate 250 words rather than print pages.
+- **Save a bookmark** stores the current word with an optional note of up to
+  200 characters. Select the same library part first. **Bookmarks → Go to word**
+  verifies the reader's book checksum and length, then jumps and pauses. Up to
+  200 bookmarks stay on this phone and can be deleted in the bookmark dialog.
+- **Session recap** shows active reading time, net words advanced, approximate
+  pages, and XP since connecting to this book. A recap also appears when the
+  app observes completion. Reconnecting, replacing the book, or restarting its
+  active-time counter starts a new recap baseline. Skipping words affects net
+  progress, and this recap is separate from the durable XP and completion ledgers.
+
+Reader status is polled every five seconds while the app is visible and idle.
+Polling yields to uploads and other BLE requests. Local presets and bookmarks
+do not require an account and are not currently synced to the website.
+
+### Extended reader BLE controls
+
+The existing control characteristic adds these commands. All multibyte values
+are little-endian, and the existing queued/rejected response remains unchanged.
+
+| Write bytes | Action |
+| --- | --- |
+| `06` | Previous word and pause |
+| `07` | Next word and pause |
+| `08`, uint32 checksum, uint32 book length, uint32 byte offset | Seek within the matching verified book and pause; offset must be less than length |
+| `09`, countdown seconds, chapter seconds | Set both timings, each in the range 0–3 |
+
+On the upload characteristic, a single byte `04` cancels an incomplete transfer.
+Reading it afterward returns `05`. This upload opcode is separate from the
+control characteristic's profile opcode. The phone waits for the outstanding
+write response before sending cancellation.
+
+Read characteristic `ac4a9f3c-6c4a-4f33-aaae-b650f17d63a8` for a versioned
+28-byte reader status snapshot. This is read-only and does not seal an XP batch.
+
+| Offset | Type | Meaning |
+| --- | --- | --- |
+| 0 | uint8 | Version, currently 1 |
+| 1 | uint8 | Flags: loaded 1, playing 2, at boundary 4, reverse 8 |
+| 2 | uint32 | Verified book checksum |
+| 6 | uint32 | Book length in bytes |
+| 10 | uint32 | Displayed word start byte offset |
+| 14 | uint32 | Active reading seconds for this book |
+| 18 | uint32 | Estimated remaining words, zero at a boundary |
+| 22 | uint16 | Pending reward XP, 0–500 |
+| 24 | uint8 | Play countdown seconds |
+| 25 | uint8 | Chapter reminder seconds |
+| 26 | uint16 | Current WPM |
+
+The app rejects unsupported versions, invalid lengths and positions, out-of-range
+WPM/XP, and unknown flag bits. A bookmark seek is checked against the current
+book both when queued and when applied, preventing a stale bookmark from
+seeking into a replacement upload.
+
+### Final presentation checks
+
+Build the Android RSVP app and reader firmware with the documented commands.
+For host checks of word/page boundaries and status packet validation, run
+`./scripts/test-reader-qol.ps1 -JdkHome <path-to-JDK-17>` with `g++` available.
+These checks do not prove hardware behavior or accessibility conformance.
+
+1. Connect the phone, refresh progress, and confirm storage reporting works.
+2. Upload a short story. Confirm it stays paused, cancel a second transfer,
+   and confirm the previous book remains available.
+3. Press Play and confirm the countdown. Pause, use both arrows, resume,
+   and toggle Reverse. Check word order on the physical screen.
+4. Save a bookmark, move a few words, and return to it. Try a different book
+   and confirm that the stale bookmark cannot move that book.
+5. Save and recall a named profile. Verify focus color, font, context mode,
+   countdown Off, and chapter reminder Off/1/3 seconds.
+6. Finish a short multipart import, check the recap and Send next part,
+   then sync XP and finished books twice to confirm retry safety.
+7. Check TalkBack labels, large system text, and reduced motion on the phone;
+   check website keyboard focus, zoom, and account sync with a real sign-in.
+   Physical display observations and authenticated sync require those actual
+   paths to be exercised before claiming they passed.
 
 New uploads wait for **Play** before reading begins. The phone is the
 playback controller and the reader uses no physical buttons or joystick.

@@ -19,6 +19,7 @@ constexpr char kXpBatch[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a4";
 constexpr char kXpAck[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a5";
 constexpr char kCompletion[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a6";
 constexpr char kCompletionAck[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a7";
+constexpr char kReaderStatus[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a8";
 constexpr uint8_t kReady = 3;
 constexpr uint8_t kRejected = 4;
 constexpr uint32_t kCheckpointInterval = 15000;
@@ -30,6 +31,12 @@ ReaderLocation location;
 bool locationNotice = false;
 uint32_t locationNoticeUntil = 0;
 size_t announcedChapter = SIZE_MAX;
+Preferences uiSettings;
+uint8_t countdownSeconds = 3, chapterSeconds = 1;
+uint8_t statusSnapshot[28] = {1};
+bool countdownNotice = false;
+uint32_t countdownUntil = 0;
+uint8_t shownCountdown = 255;
 ReaderCompletions completions;
 uint16_t shownXp = UINT16_MAX;
 uint32_t lastXpTick = 0;
@@ -84,7 +91,11 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
     const size_t count = value.length();
     uint8_t result = kRejected;
 
-    if ((count == 14 || ((count == 16 || count == 17) && packet[14] < 5 &&
+    if (count == 1 && packet[0] == 4) {
+      clearIncoming();
+      uploadScreen.store(0);
+      result = 5;
+    } else if ((count == 14 || ((count == 16 || count == 17) && packet[14] < 5 &&
          packet[15] < 3 && (count == 16 || packet[16] < 5))) && packet[0] == 1) {
       clearIncoming();
       const size_t size = readUint32(packet + 1);
@@ -154,13 +165,17 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
   }
 };
 
-enum class Action : uint8_t { Play = 1, Pause = 2, Profile = 4, Reverse = 5 };
+enum class Action : uint8_t {
+  Play = 1, Pause = 2, Profile = 4, Reverse = 5, StepBack = 6, StepForward = 7,
+  Seek = 8, Timing = 9
+};
 
 struct Command {
   Action action;
   uint16_t wpm = 0;
   uint8_t font = 0, textSize = 0, red = 0, green = 0, blue = 0;
   uint8_t contextMode = 0;
+  uint32_t bookChecksum = 0, bookSize = 0, position = 0;
 };
 
 void applyCommand(const Command &command, uint32_t now);
@@ -177,7 +192,20 @@ class ControlCallbacks : public BLECharacteristicCallbacks {
 
     Command command{static_cast<Action>(packet[0])};
     bool valid = value.length() == 1 &&
-                 ((packet[0] == 1 || packet[0] == 2) || command.action == Action::Reverse);
+                 ((packet[0] == 1 || packet[0] == 2) || command.action == Action::Reverse ||
+                  command.action == Action::StepBack || command.action == Action::StepForward);
+    if (command.action == Action::Seek && value.length() == 13) {
+      command.bookChecksum = readUint32(packet + 1);
+      command.bookSize = readUint32(packet + 5);
+      command.position = readUint32(packet + 9);
+      valid = command.bookSize > 0 && command.bookSize <= kMaxBook &&
+              command.position < command.bookSize;
+    }
+    if (command.action == Action::Timing && value.length() == 3) {
+      command.red = packet[1];
+      command.green = packet[2];
+      valid = command.red <= 3 && command.green <= 3;
+    }
     if (command.action == Action::Profile && (value.length() == 8 || value.length() == 9)) {
       command.font = packet[1];
       command.textSize = packet[2];
@@ -190,6 +218,10 @@ class ControlCallbacks : public BLECharacteristicCallbacks {
               command.wpm >= 100 && command.wpm <= 700 && command.contextMode < 5;
     }
     xSemaphoreTake(bookMutex, portMAX_DELAY);
+    if (valid && command.action == Action::Seek) {
+      valid = !pending.bytes && command.bookChecksum == readUint32(statusSnapshot + 2) &&
+              command.bookSize == readUint32(statusSnapshot + 6);
+    }
     if (valid && bookAvailable && uploadScreen.load() == 0 &&
         xQueueSend(commands, &command, 0) == pdTRUE) {
       status = 1;
@@ -222,6 +254,16 @@ class StorageCallbacks : public BLECharacteristicCallbacks {
     characteristic->setValue(response, sizeof(response));
   }
 };
+
+class ReaderStatusCallbacks : public BLECharacteristicCallbacks {
+  void onRead(BLECharacteristic *characteristic) override {
+    uint8_t packet[sizeof(statusSnapshot)];
+    xSemaphoreTake(bookMutex, portMAX_DELAY);
+    memcpy(packet, statusSnapshot, sizeof(packet));
+    xSemaphoreGive(bookMutex);
+    characteristic->setValue(packet, sizeof(packet));
+  }
+} readerStatusCallbacks;
 
 class XpBatchCallbacks : public BLECharacteristicCallbacks {
   void onRead(BLECharacteristic *characteristic) override {
@@ -305,8 +347,11 @@ void showLocation(bool restored) {
 }
 
 void showStoryBoundary() {
-  displayMessage(reversed ? "Start of story" : "Story finished",
-                 "Tap Play to read from the beginning");
+  char detail[48];
+  snprintf(detail, sizeof(detail), "%lum %lus active. Tap Play to restart",
+           static_cast<unsigned long>(activeMillis / 60000),
+           static_cast<unsigned long>(activeMillis / 1000 % 60));
+  displayMessage(reversed ? "Start of story" : "Story finished", detail);
   shownXp = UINT16_MAX;
 }
 
@@ -316,6 +361,10 @@ void setup() {
   displayMessage("DS3870 Reader", "Connect and upload a text file");
   bookMutex = xSemaphoreCreateMutex();
   commands = xQueueCreate(8, sizeof(Command));
+  if (uiSettings.begin("rsvp-ui")) {
+    countdownSeconds = std::min<uint8_t>(3, uiSettings.getUChar("countdown", 3));
+    chapterSeconds = std::min<uint8_t>(3, uiSettings.getUChar("chapter", 1));
+  }
   if (!bookMutex || !commands) {
     displayMessage("Startup failed", "Could not allocate memory");
     return;
@@ -345,7 +394,7 @@ void setup() {
   BLEDevice::init(kName);
   auto *server = BLEDevice::createServer();
   server->setCallbacks(&readerCallbacks);
-  auto *service = server->createService(BLEUUID(kService), 24);
+  auto *service = server->createService(BLEUUID(kService), 30);
   auto *upload = service->createCharacteristic(
       kUpload, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_READ);
   upload->setCallbacks(&uploadCallbacks);
@@ -369,6 +418,8 @@ void setup() {
       kCompletionAck, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_READ);
   finishedAck->setCallbacks(&completionAckCallbacks);
   finishedAck->setValue(&status, 1);
+  service->createCharacteristic(kReaderStatus, BLECharacteristic::PROPERTY_READ)
+      ->setCallbacks(&readerStatusCallbacks);
   service->start();
   auto *advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(kService);
@@ -382,7 +433,8 @@ void drawCurrentWord() {
   displayWord(reading.bytes, reading.size, shownStart, shownEnd,
               reading.red, reading.green, reading.blue, reading.font, reading.textSize,
               reading.contextMode, !playing);
-  displayPage(location.page(shownStart), location.pages());
+  displayPage(location.page(shownStart), location.pages(),
+              finished ? 0 : (location.remaining(shownStart) * 60 + reading.wpm - 1) / reading.wpm);
 }
 
 uint32_t activeSeconds() {
@@ -402,7 +454,8 @@ void checkpoint() {
 
 void applyCommand(const Command &command, uint32_t now) {
   switch (command.action) {
-    case Action::Play:
+    case Action::Play: {
+      const bool wasPlaying = playing;
       if (!playing && finished) {
         cursor = shownStart = shownEnd = 0;
         activeMillis = 0;
@@ -415,10 +468,18 @@ void applyCommand(const Command &command, uint32_t now) {
         if (shownEnd) drawCurrentWord();
         nextWordAt = shownEnd ? now + 60000u / reading.wpm : now;
       }
+      if (!wasPlaying && playing && countdownSeconds) {
+        locationNotice = false;
+        countdownNotice = true;
+        countdownUntil = nextWordAt = now + countdownSeconds * 1000;
+        shownCountdown = 255;
+      }
       break;
+    }
     case Action::Pause:
       playing = false;
       locationNotice = false;
+      countdownNotice = false;
       if (shownEnd && !finished) drawCurrentWord();
       break;
     case Action::Profile:
@@ -439,6 +500,40 @@ void applyCommand(const Command &command, uint32_t now) {
         drawCurrentWord();
       }
       break;
+    case Action::StepBack:
+    case Action::StepForward:
+    case Action::Seek: {
+      if (command.action == Action::Seek &&
+          (command.bookChecksum != reading.checksum || command.bookSize != reading.size)) break;
+      playing = locationNotice = countdownNotice = false;
+      reversed = false;
+      size_t target = shownEnd;
+      if (command.action == Action::StepBack) {
+        target = shownEnd ? previousWordStart(shownStart) : 0;
+        if (target == reading.size) target = 0;
+      } else if (command.action == Action::Seek) {
+        target = command.position;
+        while (target > 0 && !separator(reading.bytes[target - 1])) --target;
+      }
+      while (target < reading.size && separator(reading.bytes[target])) ++target;
+      if (target == reading.size) {
+        if (finished) showStoryBoundary();
+        else if (shownEnd) drawCurrentWord();
+        break;
+      }
+      shownStart = target;
+      while (target < reading.size && !separator(reading.bytes[target])) ++target;
+      cursor = shownEnd = target;
+      finished = false;
+      drawCurrentWord();
+      break;
+    }
+    case Action::Timing:
+      countdownSeconds = command.red;
+      chapterSeconds = command.green;
+      uiSettings.putUChar("countdown", countdownSeconds);
+      uiSettings.putUChar("chapter", chapterSeconds);
+      break;
   }
 }
 
@@ -452,13 +547,29 @@ void loop() {
   Command batch[8];
   size_t count = 0;
   const uint32_t now = millis();
+  if (countdownNotice) {
+    if (static_cast<int32_t>(now - countdownUntil) >= 0) {
+      countdownNotice = false;
+      lastXpTick = now;
+      if (shownEnd) drawCurrentWord();
+    } else {
+      const uint8_t seconds = (countdownUntil - now + 999) / 1000;
+      if (seconds != shownCountdown) {
+        char detail[32];
+        snprintf(detail, sizeof(detail), "Reading starts in %u...", seconds);
+        displayMessage("Get ready", detail);
+        shownXp = UINT16_MAX;
+        shownCountdown = seconds;
+      }
+    }
+  }
   if (locationNotice && static_cast<int32_t>(now - locationNoticeUntil) >= 0) {
     locationNotice = false;
     if (shownEnd) drawCurrentWord();
     lastXpTick = now;
   }
   xSemaphoreTake(bookMutex, portMAX_DELAY);
-  if (playing && shownEnd && !locationNotice && uploadScreen.load() == 0) {
+  if (playing && shownEnd && !locationNotice && !countdownNotice && uploadScreen.load() == 0) {
     const uint32_t elapsed = now - lastXpTick;
     xp.accrue(elapsed);
     activeMillis += elapsed;
@@ -476,6 +587,7 @@ void loop() {
   if (progress && !next.bytes) {
     if (!showingUpload) {
       playing = false;
+      countdownNotice = locationNotice = false;
       checkpoint();
     }
     if (!showingUpload || now - lastUploadFrame >= 750) {
@@ -499,6 +611,7 @@ void loop() {
     reading = next;
     location.build(reading.bytes, reading.size);
     locationNotice = false;
+    countdownNotice = false;
     announcedChapter = SIZE_MAX;
     cursor = shownStart = shownEnd = 0;
     activeMillis = 0;
@@ -517,7 +630,7 @@ void loop() {
     applyCommand(batch[i], now);
     savePosition |= batch[i].action != Action::Play || wasFinished;
   }
-  if (playing && !locationNotice && static_cast<int32_t>(now - nextWordAt) >= 0) {
+  if (playing && !locationNotice && !countdownNotice && static_cast<int32_t>(now - nextWordAt) >= 0) {
     if (reversed) {
       cursor = previousWordStart(shownEnd ? shownStart : reading.size);
     } else {
@@ -541,16 +654,18 @@ void loop() {
     } else {
       if (!reversed && cursor != announcedChapter && location.chapterStart(cursor)) {
         announcedChapter = cursor;
-        char title[25], detail[48];
-        location.chapterTitle(cursor, title, sizeof(title));
-        snprintf(detail, sizeof(detail), "New chapter. ~Page %u of %u",
-                 location.page(cursor), location.pages());
-        displayMessage(title, detail);
-        shownXp = UINT16_MAX;
-        locationNotice = true;
-        locationNoticeUntil = nextWordAt = now + 1000;
-        delay(5);
-        return;
+        if (chapterSeconds) {
+          char title[25], detail[48];
+          location.chapterTitle(cursor, title, sizeof(title));
+          snprintf(detail, sizeof(detail), "New chapter. ~Page %u of %u",
+                   location.page(cursor), location.pages());
+          displayMessage(title, detail);
+          shownXp = UINT16_MAX;
+          locationNotice = true;
+          locationNoticeUntil = nextWordAt = now + chapterSeconds * 1000;
+          delay(5);
+          return;
+        }
       }
       shownStart = cursor;
       while (cursor < reading.size && !separator(reading.bytes[cursor])) ++cursor;
@@ -560,6 +675,25 @@ void loop() {
       savePosition |= now - lastCheckpointAt >= kCheckpointInterval;
     }
   }
+  uint8_t snapshot[28] = {1, static_cast<uint8_t>(
+      (reading.bytes ? 1 : 0) | (playing ? 2 : 0) | (finished ? 4 : 0) | (reversed ? 8 : 0))};
+  if (reading.bytes) {
+    writeUint32(snapshot + 2, reading.checksum);
+    writeUint32(snapshot + 6, reading.size);
+    writeUint32(snapshot + 10, shownStart);
+    writeUint32(snapshot + 14, activeSeconds());
+    writeUint32(snapshot + 18, finished && !reversed ? 0 : location.remaining(shownStart));
+  }
+  snapshot[24] = countdownSeconds;
+  snapshot[25] = chapterSeconds;
+  snapshot[26] = reading.wpm;
+  snapshot[27] = reading.wpm >> 8;
+  xSemaphoreTake(bookMutex, portMAX_DELAY);
+  const uint16_t points = xp.pending();
+  snapshot[22] = points;
+  snapshot[23] = points >> 8;
+  memcpy(statusSnapshot, snapshot, sizeof(snapshot));
+  xSemaphoreGive(bookMutex);
   if (savePosition) {
     checkpoint();
     lastCheckpointAt = now;

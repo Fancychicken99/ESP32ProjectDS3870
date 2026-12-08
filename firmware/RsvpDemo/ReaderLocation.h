@@ -13,6 +13,7 @@ class ReaderLocation {
     length_ = length;
     pages_.clear();
     chapters_.clear();
+    words_ = 0;
     size_t words = 0;
     bool inWord = false;
     bool lineStart = true;
@@ -27,12 +28,25 @@ class ReaderLocation {
       else if (!space) lineStart = false;
       inWord = !space;
     }
+    words_ = words;
   }
 
   unsigned page(size_t offset) const {
     return std::max<size_t>(1, std::upper_bound(pages_.begin(), pages_.end(), offset) - pages_.begin());
   }
   unsigned pages() const { return std::max<size_t>(1, pages_.size()); }
+  unsigned remaining(size_t offset) const {
+    if (pages_.empty() || offset >= length_) return 0;
+    const size_t pageIndex = page(offset) - 1;
+    size_t completed = pageIndex * 250;
+    bool inWord = false;
+    for (size_t i = pages_[pageIndex]; i < offset; ++i) {
+      const bool space = isspace(static_cast<unsigned char>(text_[i]));
+      if (space && inWord) ++completed;
+      inWord = !space;
+    }
+    return words_ > completed ? words_ - completed : 0;
+  }
   bool chapterStart(size_t offset) const {
     return std::binary_search(chapters_.begin(), chapters_.end(), offset);
   }
@@ -63,6 +77,7 @@ class ReaderLocation {
   }
   const char *text_ = nullptr;
   size_t length_ = 0;
+  size_t words_ = 0;
   std::vector<size_t> pages_;
   std::vector<size_t> chapters_;
 };

@@ -5,6 +5,7 @@ public class MainActivity extends Activity{
  static final int INK=0xfff4e5c4,MUTED=0xffc2d1b0,BORDER=0xff91a275,GOLD=0xfff6ce79,PANEL=0xff142b26,RAISED=0xff1f3a30;
  BluetoothAdapter a;BluetoothLeScanner scanner;BluetoothGatt gatt;boolean scanning;Map<String,BluetoothDevice> found=new LinkedHashMap<>();LinearLayout devices;TextView connection,bookLabel,paceLabel;SeekBar pace;Spinner outfit;LinearLayout swatches;int focusColor=RED;
  final BookUpload upload = new BookUpload();
+ final ReaderExtras extras = new ReaderExtras(this);
  BookLibrary library;
  XpLedger xpLedger;
  FinishedBooks finishedBooks;
@@ -61,8 +62,9 @@ public class MainActivity extends Activity{
  TextView txt(LinearLayout p,String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);if(color==0xff16243a||color==Color.BLACK||color==Color.WHITE)color=INK;else if(color==0xff617089||color==0xff53627a||color==0xff587099)color=MUTED;else if(color==0xff557099)color=GOLD;t.setTextColor(color);t.setTypeface(Typeface.MONOSPACE,bold?Typeface.BOLD:Typeface.NORMAL);p.addView(t);return t;}
  Button btn(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(INK);b.setTextSize(14);b.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);b.setMinHeight(dp(52));GradientDrawable fill=new GradientDrawable();fill.setColor(RAISED);fill.setCornerRadius(0);fill.setStroke(dp(1),BORDER);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x55f6ce79),fill,null));return b;}
  LinearLayout card(LinearLayout p,String title){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(12),dp(10),dp(12),dp(12));GradientDrawable bg=new GradientDrawable();bg.setColor(PANEL);bg.setCornerRadius(0);bg.setStroke(dp(2),BORDER);c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(14),0,0);p.addView(c,lp);TextView h=txt(c,title,12,GOLD,true);h.setPadding(dp(10),dp(6),dp(10),dp(6));h.setBackgroundColor(0xff2b4937);return c;}
- void build(){LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff2c5249,0xff263e33,0xff142b28}));setContentView(root);ScrollView s=new ScrollView(this);s.setFillViewport(true);s.setBackgroundColor(Color.TRANSPARENT);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);root.addView(s,new LinearLayout.LayoutParams(-1,0,1));LinearLayout playbackDock=new LinearLayout(this);playbackDock.setOrientation(LinearLayout.VERTICAL);playbackDock.setPadding(dp(12),dp(6),dp(12),dp(8));GradientDrawable dock=new GradientDrawable();dock.setColor(PANEL);dock.setCornerRadius(0);dock.setStroke(dp(2),BORDER);playbackDock.setBackground(dock);root.addView(playbackDock,new LinearLayout.LayoutParams(-1,-2));txt(playbackDock,"PLAYBACK",12,GOLD,true);playbackButtons=new LinearLayout(this);playbackButtons.setOrientation(LinearLayout.HORIZONTAL);addPlaybackButton("Play",1);addPlaybackButton("Pause",2);addPlaybackButton("Reverse",5);playbackDock.addView(playbackButtons);playbackStatus=txt(playbackDock,"Connect and upload a book to begin.",13,0xff53627a,false);playbackStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,GOLD,true);txt(p,"Prepare a story, profile, and companion.",15,MUTED,false);
+ void build(){LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff2c5249,0xff263e33,0xff142b28}));setContentView(root);ScrollView s=new ScrollView(this);s.setFillViewport(true);s.setBackgroundColor(Color.TRANSPARENT);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);root.addView(s,new LinearLayout.LayoutParams(-1,0,1));LinearLayout playbackDock=new LinearLayout(this);playbackDock.setOrientation(LinearLayout.VERTICAL);playbackDock.setPadding(dp(12),dp(6),dp(12),dp(8));GradientDrawable dock=new GradientDrawable();dock.setColor(PANEL);dock.setCornerRadius(0);dock.setStroke(dp(2),BORDER);playbackDock.setBackground(dock);root.addView(playbackDock,new LinearLayout.LayoutParams(-1,-2));txt(playbackDock,"PLAYBACK",12,GOLD,true);playbackButtons=new LinearLayout(this);playbackButtons.setOrientation(LinearLayout.HORIZONTAL);addPlaybackButton("←",6);addPlaybackButton("Play",1);addPlaybackButton("Pause",2);addPlaybackButton("Reverse",5);addPlaybackButton("→",7);playbackDock.addView(playbackButtons);playbackStatus=txt(playbackDock,"Connect and upload a book to begin.",13,0xff53627a,false);playbackStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,GOLD,true);txt(p,"Prepare a story, profile, and companion.",15,MUTED,false);
  LinearLayout c=card(p,"01  READER");connection=txt(c,"Reader not connected",16,0xff16243a,true);Button b=btn("Find nearby readers");c.addView(b);b.setOnClickListener(v->scan());devices=new LinearLayout(this);devices.setOrientation(1);c.addView(devices);
+ extras.addConnection(c);
  checkStorage=btn("Check reader storage");c.addView(checkStorage);
  checkStorage.setOnClickListener(v -> readStorage());
  storageStatus=txt(c,"Connect to check reader storage.",13,0xff53627a,false);
@@ -88,6 +90,7 @@ public class MainActivity extends Activity{
  c.addView(uploadProgress, new LinearLayout.LayoutParams(-1, dp(16)));
  uploadPercent = txt(c, "", 14, MUTED, false);
  uploadPercent.setVisibility(android.view.View.GONE);
+ extras.addLibrary(c);
  updateReaderButtons();
  c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
  txt(c,"Focus letter color",14,0xff53627a,true);
@@ -97,6 +100,7 @@ public class MainActivity extends Activity{
  contextPicker = addProfilePicker(c, "Surrounding text",
      new String[]{"Beside word", "Off", "Beside word when paused",
          "Top and bottom lines", "Top and bottom lines when paused"}, "reader_context", 0);
+ extras.addProfile(c);
  applyProfile = btn("Apply profile to reader");
  applyProfile.setEnabled(false);
  applyProfile.setOnClickListener(v -> sendReaderCommand(currentProfile().controlPacket(), profileStatus));
@@ -235,6 +239,7 @@ public class MainActivity extends Activity{
   return new ReaderProfile(fontPicker.getSelectedItemPosition(), sizePicker.getSelectedItemPosition(),
       100 + pace.getProgress() * 25, focusColor, contextPicker.getSelectedItemPosition());
  }
+ int currentWpm() { return 100 + pace.getProgress() * 25; }
  void restore(){focusColor=prefs().getInt("focus",RED);updateSwatches();int w=prefs().getInt("pace",300);pace.setProgress(Math.max(0,Math.min(24,(w-100)/25)));paceLabel.setText((100 + pace.getProgress() * 25) + " words per minute");outfit.setSelection(prefs().getInt("outfit",0));}
 
  void restoreLibrary() {
@@ -265,26 +270,12 @@ public class MainActivity extends Activity{
   selectedBook = book;
   bookLabel.setText(book.title);
   prefs().edit().putString("selected_book", book.id).apply();
+  extras.selected();
   updateReaderButtons();
  }
 
  void showLibrary() {
-  List<BookLibrary.Entry> books = library.entries();
-  String[] titles = new String[books.size()];
-  int checked = -1;
-  for (int i = 0; i < books.size(); i++) {
-   BookLibrary.Entry book = books.get(i);
-   titles[i] = book.title;
-   if (selectedBook != null && book.id.equals(selectedBook.id)) checked = i;
-  }
-  new android.app.AlertDialog.Builder(this)
-      .setTitle("Choose a book")
-      .setSingleChoiceItems(titles, checked, (dialog, index) -> {
-       selectBook(books.get(index));
-       dialog.dismiss();
-      })
-      .setNegativeButton("Cancel", null)
-      .show();
+  extras.showLibrary();
  }
 
  void readOnPhone() {
@@ -427,6 +418,7 @@ public class MainActivity extends Activity{
  void connect(BluetoothDevice d){if(!allowed())return;stopScan();closeReader();try{connection.setText("Connecting...");gatt=d.connectGatt(this,false,gattCb,BluetoothDevice.TRANSPORT_LE);}catch(SecurityException e){connection.setText("Bluetooth permission required");}}
 
  void closeReader() {
+  extras.close();
   BluetoothGatt previous = gatt;
   gatt = null;
   control = null;
@@ -446,6 +438,8 @@ public class MainActivity extends Activity{
 
  void addPlaybackButton(String name, int opcode) {
   Button button = btn(name);
+  if (opcode == 6) button.setContentDescription("Previous word and pause");
+  if (opcode == 7) button.setContentDescription("Next word and pause");
   button.setPadding(dp(2), 0, dp(2), 0);
   button.setTextSize(16);
   button.setMinHeight(dp(64));
@@ -466,6 +460,7 @@ public class MainActivity extends Activity{
   checkStorage.setEnabled(idle && storage != null);
   if (syncXp != null) syncXp.setEnabled(idle && xpBatch != null && xpAck != null);
   if (syncFinished != null) syncFinished.setEnabled(idle && finishedBatch != null && finishedAck != null);
+  extras.update(idle);
  }
 
  void syncFinishedBooks() {
@@ -682,6 +677,7 @@ public class MainActivity extends Activity{
   if (BookUpload.writeWithResponse(gatt, control, packet)) {
    controlHandler.postDelayed(controlTimeout, 8000);
   } else {
+   if (status == profileStatus) extras.profileResponse(false);
    finishPlaybackCommand("Could not send the command. Try reconnecting.");
   }
  }
@@ -695,6 +691,7 @@ public class MainActivity extends Activity{
  }
 
  void readReaderResponse(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value, int status) {
+  if (extras.receive(g, c, value, status)) return;
   if (g == gatt && controlBusy && commandStatus == finishedStatus && FINISHED.equals(c.getUuid())) {
    receiveCompletion(value, status);
   } else if (g == gatt && controlBusy && commandStatus == finishedStatus && FINISHED_ACK.equals(c.getUuid())) {
@@ -715,9 +712,11 @@ public class MainActivity extends Activity{
   } else if (g == gatt && controlBusy && commandStatus != storageStatus && CONTROL.equals(c.getUuid())) {
    boolean accepted = status == BluetoothGatt.GATT_SUCCESS
        && value.length == 1 && value[0] == 1;
+   boolean profile = commandStatus == profileStatus;
    finishPlaybackCommand(accepted
        ? (commandStatus == profileStatus ? "Profile accepted by reader." : "Playback command accepted.")
        : "Command unavailable. Check the reader firmware and upload a book.");
+   if (profile) extras.profileResponse(accepted);
   } else {
    upload.read(g, c, value, status);
   }
@@ -746,9 +745,10 @@ public class MainActivity extends Activity{
    upload.start(gatt, bytes, currentProfile(), control != null, message -> {
     uploadStatus.setText(message);
     updateReaderButtons();
+    if (!upload.busy() && upload.verified()) extras.applyTiming();
    }, percent -> {
     uploadProgress.setProgress(percent);
-    uploadPercent.setText(percent + "% transferred");
+    extras.uploadProgress(percent);
    });
   } catch (IOException error) {
    uploadStatus.setText("Could not read the saved book.");
@@ -794,6 +794,10 @@ public class MainActivity extends Activity{
         ? "This firmware accepts pace and focus color on upload."
         : "Upload with this profile, or apply it to a loaded book.");
     updateReaderButtons();
+    if (ready) {
+     prefs().edit().putString("last_reader", g.getDevice().getAddress()).apply();
+     extras.connected(service);
+    }
    });
   }
   @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
@@ -808,6 +812,7 @@ public class MainActivity extends Activity{
      }
     } else if (g == gatt && controlBusy && CONTROL.equals(c.getUuid())) {
      if (status != BluetoothGatt.GATT_SUCCESS || !g.readCharacteristic(c)) {
+      if (commandStatus == profileStatus) extras.profileResponse(false);
       finishPlaybackCommand("Could not verify the playback command. Try reconnecting.");
      }
     } else {
@@ -825,5 +830,7 @@ public class MainActivity extends Activity{
   }
  };
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] x){super.onRequestPermissionsResult(r,p,x);if(r==BLE){if(allowed())scan();else Toast.makeText(this,"Bluetooth permission required",1).show();}}
- @Override protected void onDestroy(){documentWorker.shutdownNow();websiteWorker.shutdownNow();closeReader();finishedBooks.close();xpLedger.close();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
+ @Override protected void onResume(){super.onResume();extras.startPolling();}
+ @Override protected void onPause(){extras.stopPolling();super.onPause();}
+ @Override protected void onDestroy(){extras.stopPolling();documentWorker.shutdownNow();websiteWorker.shutdownNow();closeReader();finishedBooks.close();xpLedger.close();if(scanner!=null&&scanning&&allowed())try{scanner.stopScan(cb);}catch(SecurityException ignored){}super.onDestroy();}
 }

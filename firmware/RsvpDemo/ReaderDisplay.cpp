@@ -139,10 +139,11 @@ void displayXp(uint16_t pending, uint16_t capacity) {
 #endif
 }
 
-void displayPage(unsigned page, unsigned total) {
+void displayPage(unsigned page, unsigned total, unsigned remainingSeconds) {
 #ifdef RSVP_DISPLAY_CONFIGURED
   char label[32];
-  snprintf(label, sizeof(label), "~p %u/%u", page, total);
+  snprintf(label, sizeof(label), "~%um left  ~p %u/%u",
+           (remainingSeconds + 59) / 60, page, total);
   const int width = strlen(label) * 6;
   screen.fillRect(0, screen.height() - 16, screen.width(), 16, ST77XX_BLACK);
   screen.setTextColor(ST77XX_WHITE);

@@ -28,6 +28,28 @@ final class BookUpload {
     private Consumer<String> status;
     private IntConsumer progress;
     private int reportedPercent;
+    private boolean cancelling, aborting;
+    private long startedAt;
+    private int acknowledged;
+    private boolean verified;
+    boolean verified() { return verified; }
+
+    long elapsedSeconds() {
+        return Math.max(0, (android.os.SystemClock.elapsedRealtime() - startedAt) / 1000);
+    }
+
+    long remainingSeconds() {
+        if (acknowledged == 0 || book == null) return -1;
+        long elapsed = android.os.SystemClock.elapsedRealtime() - startedAt;
+        return (elapsed * (book.length - acknowledged) / acknowledged + 999) / 1000;
+    }
+
+    boolean cancel() {
+        if (!busy() || ending) return false;
+        cancelling = true;
+        status.accept("Cancelling the upload…");
+        return true;
+    }
 
     static BluetoothGattCharacteristic find(BluetoothGatt gatt) {
         BluetoothGattService service = gatt.getService(SERVICE);
@@ -51,6 +73,10 @@ final class BookUpload {
         status = report;
         progress = progressReport;
         reportedPercent = 0;
+        cancelling = aborting = false;
+        acknowledged = 0;
+        startedAt = android.os.SystemClock.elapsedRealtime();
+        verified = false;
         sent = 0;
         ending = false;
         status.accept("Sending to reader…");
@@ -93,7 +119,17 @@ final class BookUpload {
             stop("Reader write failed. Try again.");
             return;
         }
+        if (aborting) {
+            stop("Upload cancelled. The previous verified book is kept.");
+            return;
+        }
+        if (cancelling && !ending) {
+            aborting = true;
+            write(new byte[]{4});
+            return;
+        }
         // sent includes the data write whose acknowledgement just arrived.
+        acknowledged = sent;
         int percent = sent * 100 / book.length;
         if (percent != reportedPercent) {
             reportedPercent = percent;
@@ -122,6 +158,7 @@ final class BookUpload {
         if (connection == gatt && UPLOAD.equals(characteristic.getUuid())) {
             boolean accepted = result == BluetoothGatt.GATT_SUCCESS
                     && Arrays.equals(value, new byte[]{3});
+            verified = accepted;
             stop(accepted ? "Book received. Tap Play when you’re ready."
                     : "Reader could not verify this book. Try a short plain-text file.");
         }
