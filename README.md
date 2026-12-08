@@ -317,6 +317,11 @@ Playback and profile application require a loaded book on updated firmware;
 bookmarks require a matching selected book, and next-part transfer requires
 forward completion. Empty bookmark/library actions are hidden. Brief BLE
 requests disable visible actions in place to avoid layout changes during polling.
+The final compact layout keeps reader details, the profile editor, companion
+outfits/achievements, and history/website sync in labeled expandable sections.
+Current pace and the reading-room entry remain visible. **Saved profiles**
+combines saving and choosing presets; **Apply profile to reader** applies
+typography, color, context, countdown, and chapter timing together.
 
 The Android playback dock includes **←** and **→**. Each arrow pauses and
 moves exactly one word, keeping each word spelled normally. The arrows clamp
@@ -325,13 +330,13 @@ Playback uses compact symbols, ▶ for Play, Ⅱ for Pause, and ◀◀ for Rever
 with full TalkBack labels so the five controls fit the phone's playback dock.
 **Play countdown** and **Chapter reminder** independently offer Off or 1–3
 seconds. Countdown defaults to three seconds and chapter reminders to one.
-Apply them with **Apply countdown and reminder**, or apply the whole profile.
+Apply them with **Apply profile to reader** inside **Edit reading profile**.
 The phone also applies timing after a verified upload. The reader saves timing
 in Preferences. Countdown and chapter banners earn no XP and Pause cancels them.
 
 - **Connect to my reader** remembers the last connected Bluetooth address.
   Use nearby discovery again if that reader is unavailable.
-- **Choose a reading profile** offers Comfortable, Fast, and Context while
+- **Saved profiles → Choose a profile** offers Comfortable, Fast, and Context while
   paused. Save up to 30 named profiles locally on the phone, then apply the
   selected profile to the reader. Saving the same name replaces that preset.
 - The library groups multipart imports and sorts parts numerically. Selecting

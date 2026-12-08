@@ -39,7 +39,7 @@ final class ReaderExtras {
     private TextView info;
     private TextView hint;
     private Button cancel, nextPart;
-    private Button reconnect, refresh, saveMark, marks, recap, timing;
+    private Button reconnect, refresh, saveMark, marks, recap;
     private Spinner countdown, chapter;
     private ReaderStatus status;
     private Runnable afterRead;
@@ -122,9 +122,11 @@ final class ReaderExtras {
                 new String[]{"Off", "1 second", "2 seconds", "3 seconds"}, "reader_countdown", 3);
         chapter = app.addProfilePicker(parent, "Chapter reminder",
                 new String[]{"Off", "1 second", "2 seconds", "3 seconds"}, "reader_chapter", 1);
-        action(parent, "Save named profile", this::saveProfile);
-        action(parent, "Choose a reading profile", this::chooseProfile);
-        timing = action(parent, "Apply countdown and reminder", this::applyTiming);
+        action(parent, "Saved profiles", () -> new AlertDialog.Builder(app)
+                .setTitle("Saved profiles")
+                .setItems(new String[]{"Choose a profile", "Save current profile"}, (dialog, index) -> {
+                    if (index == 0) chooseProfile(); else saveProfile();
+                }).setNegativeButton("Cancel", null).show());
         app.updateReaderButtons();
     }
 
@@ -187,7 +189,6 @@ final class ReaderExtras {
         MainActivity.available(saveMark, matches() && !status.finished(), idle);
         MainActivity.available(marks, bookmarks().length() > 0, true);
         MainActivity.available(recap, characteristic != null && hasLoadedBook(), idle);
-        MainActivity.available(timing, app.control != null && hasLoadedBook(), idle);
     }
 
     void connected(BluetoothGattService service) {

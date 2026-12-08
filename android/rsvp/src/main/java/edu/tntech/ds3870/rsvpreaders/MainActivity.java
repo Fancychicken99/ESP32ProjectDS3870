@@ -65,9 +65,11 @@ public class MainActivity extends Activity{
  void build(){LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff2c5249,0xff263e33,0xff142b28}));setContentView(root);ScrollView s=new ScrollView(this);s.setFillViewport(true);s.setBackgroundColor(Color.TRANSPARENT);LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(20),dp(18),dp(20),dp(28));s.addView(p);root.addView(s,new LinearLayout.LayoutParams(-1,0,1));LinearLayout playbackDock=new LinearLayout(this);playbackDock.setOrientation(LinearLayout.VERTICAL);playbackDock.setPadding(dp(12),dp(6),dp(12),dp(8));GradientDrawable dock=new GradientDrawable();dock.setColor(PANEL);dock.setCornerRadius(0);dock.setStroke(dp(2),BORDER);playbackDock.setBackground(dock);root.addView(playbackDock,new LinearLayout.LayoutParams(-1,-2));txt(playbackDock,"PLAYBACK",12,GOLD,true);playbackButtons=new LinearLayout(this);playbackButtons.setOrientation(LinearLayout.HORIZONTAL);addPlaybackButton("←",6);addPlaybackButton("Play",1);addPlaybackButton("Pause",2);addPlaybackButton("Reverse",5);addPlaybackButton("→",7);playbackDock.addView(playbackButtons);playbackStatus=txt(playbackDock,"Connect and upload a book to begin.",13,0xff53627a,false);playbackStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);txt(p,"DS3870 MOBILE COMPANION",12,0xff58708f,true);txt(p,"RSVP Reader",30,GOLD,true);txt(p,"Prepare a story, profile, and companion.",15,MUTED,false);
  LinearLayout c=card(p,"01  READER");connection=txt(c,"Reader not connected",16,0xff16243a,true);Button b=btn("Find nearby readers");c.addView(b);b.setOnClickListener(v->scan());devices=new LinearLayout(this);devices.setOrientation(1);c.addView(devices);
  extras.addConnection(c);
- checkStorage=btn("Check reader storage");c.addView(checkStorage);
+ LinearLayout readerDetails=expandable(c,"Reader details");
+ c.removeView(b);readerDetails.addView(b);
+ checkStorage=btn("Check reader storage");readerDetails.addView(checkStorage);
  checkStorage.setOnClickListener(v -> readStorage());
- storageStatus=txt(c,"Connect to check reader storage.",13,0xff53627a,false);
+ storageStatus=txt(readerDetails,"Connect to check reader storage.",13,0xff53627a,false);
  storageStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  c=card(p,"02  LIBRARY");bookLabel=txt(c,"No book selected",15,0xff16243a,true);
  chooseBook=btn("Choose from library");
@@ -82,7 +84,7 @@ public class MainActivity extends Activity{
  sendBook.setEnabled(false);
  sendBook.setOnClickListener(v -> sendSelectedBook());
  extras.addLibrary(c);
- uploadStatus=txt(c,"Choose a book and connect to the reader.",13,0xff53627a,false);
+ uploadStatus=txt(c,"",13,0xff53627a,false);
  uploadStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  uploadProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
  uploadProgress.setMax(100);
@@ -93,7 +95,7 @@ public class MainActivity extends Activity{
  uploadPercent.setVisibility(android.view.View.GONE);
  extras.addLibraryStatus(c);
  updateReaderButtons();
- c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
+ c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);c=expandable(c,"Edit reading profile");pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
  txt(c,"Focus letter color",14,0xff53627a,true);
  addFocusSwatches(c);
  fontPicker = addProfilePicker(c, "Font", new String[]{"Arimo", "Gelasio", "Tinos", "Open Sans", "Roboto"}, "reader_font", 3);
@@ -112,6 +114,7 @@ public class MainActivity extends Activity{
  b=btn("Open Bookworm’s reading room");c.addView(b);
  b.setOnClickListener(v -> startActivity(new Intent(this, ReadingRoomActivity.class)
      .putExtra(ReadingRoomActivity.OUTFIT_EXTRA, prefs().getInt("outfit", 0))));
+ c=expandable(c,"Outfits and achievements");
  txt(c,"Choose an outfit. Earn gear by reading.",14,MUTED,false);outfit=new Spinner(this);outfit.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Classic reader","Explorer — finish 1 book","Cozy night — finish 5 books","Golden star — finish 10 books"}));c.addView(outfit);companionProgress=txt(c,"",14,GOLD,true);b=btn("Equip outfit");c.addView(b);b.setOnClickListener(v->equipSelectedOutfit());
  companionStats=txt(c,"",14,INK,false);companionStats.setPadding(0,dp(12),0,0);
  txt(c,"ACHIEVEMENTS",12,GOLD,true).setPadding(0,dp(12),0,dp(4));companionAchievements=txt(c,"",13,MUTED,false);
@@ -127,6 +130,7 @@ public class MainActivity extends Activity{
  syncFinished.setOnClickListener(v -> syncFinishedBooks());
  finishedStatus=txt(c,"Connect to sync completed reading.",13,0xff53627a,false);
  finishedStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+ c=expandable(c,"History and website sync");
  b=btn("View finished books");c.addView(b);
  b.setOnClickListener(v -> showFinishedBooks());
  Button syncWebsite = btn("Sign in and upload finished books");
@@ -164,6 +168,21 @@ public class MainActivity extends Activity{
   });
  });
  updateReaderButtons();
+ }
+ LinearLayout expandable(LinearLayout parent, String label) {
+  Button toggle=btn(label+" ▾");
+  LinearLayout content=new LinearLayout(this);
+  content.setOrientation(LinearLayout.VERTICAL);
+  content.setVisibility(android.view.View.GONE);
+  toggle.setContentDescription(label+", collapsed");
+  toggle.setOnClickListener(view -> {
+   boolean expanded=content.getVisibility()!=android.view.View.VISIBLE;
+   content.setVisibility(expanded?android.view.View.VISIBLE:android.view.View.GONE);
+   toggle.setText(label+(expanded?" ▴":" ▾"));
+   toggle.setContentDescription(label+(expanded?", expanded":", collapsed"));
+  });
+  parent.addView(toggle);parent.addView(content);
+  return content;
  }
  void addFocusSwatches(LinearLayout parent) {
   colorWheel = new FocusColorWheel(this, focusColor, color -> {
