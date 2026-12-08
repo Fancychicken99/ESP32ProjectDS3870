@@ -437,9 +437,14 @@ public class MainActivity extends Activity{
  }
 
  void addPlaybackButton(String name, int opcode) {
-  Button button = btn(name);
-  if (opcode == 6) button.setContentDescription("Previous word and pause");
-  if (opcode == 7) button.setContentDescription("Next word and pause");
+  String symbol = opcode == 1 ? "\u25b6" : opcode == 2 ? "\u2161"
+      : opcode == 5 ? "\u25c0\u25c0" : name;
+  Button button = btn(symbol);
+  button.setContentDescription(opcode == 1 ? "Play" : opcode == 2 ? "Pause"
+      : opcode == 5 ? "Reverse reading direction" : opcode == 6
+      ? "Previous word and pause" : "Next word and pause");
+  button.setSingleLine(true);
+  playbackButtons.setBaselineAligned(false);
   button.setPadding(dp(2), 0, dp(2), 0);
   button.setTextSize(16);
   button.setMinHeight(dp(64));

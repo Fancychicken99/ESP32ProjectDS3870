@@ -310,6 +310,8 @@ Tap Play and check that reading continues at the new pace.
 The Android playback dock includes **←** and **→**. Each arrow pauses and
 moves exactly one word, keeping each word spelled normally. The arrows clamp
 at the beginning and end. **Reverse** still changes continuous playback direction.
+Playback uses compact symbols, ▶ for Play, Ⅱ for Pause, and ◀◀ for Reverse,
+with full TalkBack labels so the five controls fit the phone's playback dock.
 **Play countdown** and **Chapter reminder** independently offer Off or 1–3
 seconds. Countdown defaults to three seconds and chapter reminders to one.
 Apply them with **Apply countdown and reminder**, or apply the whole profile.
