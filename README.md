@@ -54,6 +54,9 @@ to GPIO 9, and CS goes to GPIO 10. Playback also prints over USB serial at
    or EPUB, or use **Choose from library** to select a saved book. Set the
    pace, focus color, font, and text size, then tap **Upload to reader**.
    A verified upload waits on **Book ready**. Tap **Play** to begin reading.
+   The upload bar and percentage count bytes acknowledged over BLE. At 100%,
+   wait for the verification message before using Play. A failed transfer
+   keeps its last percentage visible beside the error.
 5. Check for white current-word text on a black background, one letter in the
    color shown by the selected phone swatch, and dim gray context on either
    side where space permits. Upload again to replay.

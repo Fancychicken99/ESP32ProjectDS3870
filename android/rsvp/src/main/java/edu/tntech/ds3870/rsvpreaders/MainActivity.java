@@ -18,6 +18,8 @@ public class MainActivity extends Activity{
      java.util.concurrent.Executors.newSingleThreadExecutor();
  Button sendBook;
  TextView uploadStatus;
+ ProgressBar uploadProgress;
+ TextView uploadPercent;
  static final UUID CONTROL = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a2");
  static final UUID STORAGE = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a3");
  static final UUID XP_BATCH = UUID.fromString("ac4a9f3c-6c4a-4f33-aaae-b650f17d63a4");
@@ -78,6 +80,13 @@ public class MainActivity extends Activity{
  sendBook.setOnClickListener(v -> sendSelectedBook());
  uploadStatus=txt(c,"Choose a book and connect to the reader.",13,0xff53627a,false);
  uploadStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+ uploadProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+ uploadProgress.setMax(100);
+ uploadProgress.setContentDescription("Book upload progress");
+ uploadProgress.setVisibility(android.view.View.GONE);
+ c.addView(uploadProgress, new LinearLayout.LayoutParams(-1, dp(16)));
+ uploadPercent = txt(c, "", 14, MUTED, false);
+ uploadPercent.setVisibility(android.view.View.GONE);
  updateReaderButtons();
  c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
  txt(c,"Focus letter color",14,0xff53627a,true);
@@ -721,6 +730,10 @@ public class MainActivity extends Activity{
   try (FileInputStream in = new FileInputStream(file)) {
    byte[] bytes = new byte[(int) file.length()];
    new DataInputStream(in).readFully(bytes);
+   uploadProgress.setProgress(0);
+   uploadProgress.setVisibility(android.view.View.VISIBLE);
+   uploadPercent.setText("0% transferred");
+   uploadPercent.setVisibility(android.view.View.VISIBLE);
    try {
     finishedBooks.rememberTitle(bytes, selectedBook.title);
    } catch (android.database.SQLException ignored) {
@@ -729,6 +742,9 @@ public class MainActivity extends Activity{
    upload.start(gatt, bytes, currentProfile(), control != null, message -> {
     uploadStatus.setText(message);
     updateReaderButtons();
+   }, percent -> {
+    uploadProgress.setProgress(percent);
+    uploadPercent.setText(percent + "% transferred");
    });
   } catch (IOException error) {
    uploadStatus.setText("Could not read the saved book.");

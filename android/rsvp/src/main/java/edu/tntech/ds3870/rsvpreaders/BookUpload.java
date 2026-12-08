@@ -11,6 +11,7 @@ import android.os.Looper;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 @SuppressLint("MissingPermission")
 final class BookUpload {
@@ -25,6 +26,8 @@ final class BookUpload {
     private int sent;
     private boolean ending;
     private Consumer<String> status;
+    private IntConsumer progress;
+    private int reportedPercent;
 
     static BluetoothGattCharacteristic find(BluetoothGatt gatt) {
         BluetoothGattService service = gatt.getService(SERVICE);
@@ -36,7 +39,7 @@ final class BookUpload {
     }
 
     void start(BluetoothGatt gatt, byte[] bytes, ReaderProfile profile,
-               boolean includeTypography, Consumer<String> report) {
+               boolean includeTypography, Consumer<String> report, IntConsumer progressReport) {
         channel = find(gatt);
         if (channel == null || bytes.length == 0 || bytes.length > MAX_BYTES) {
             report.accept("Connect to the RSVP reader and choose a nonempty file up to 128 KiB.");
@@ -45,9 +48,12 @@ final class BookUpload {
         connection = gatt;
         book = bytes;
         status = report;
+        progress = progressReport;
+        reportedPercent = 0;
         sent = 0;
         ending = false;
         status.accept("Sending to reader…");
+        progress.accept(0);
         write(profile.uploadHeader(bytes.length, checksum(bytes), includeTypography));
     }
 
@@ -84,13 +90,22 @@ final class BookUpload {
         }
         if (result != BluetoothGatt.GATT_SUCCESS) {
             stop("Reader write failed. Try again.");
-        } else if (ending) {
+            return;
+        }
+        // sent includes the data write whose acknowledgement just arrived.
+        int percent = sent * 100 / book.length;
+        if (percent != reportedPercent) {
+            reportedPercent = percent;
+            progress.accept(percent);
+        }
+        if (ending) {
             armTimeout();
             if (!connection.readCharacteristic(channel)) {
                 stop("Could not verify the upload. Try again.");
             }
         } else if (sent == book.length) {
             ending = true;
+            status.accept("All bytes sent. Verifying the book on the reader…");
             write(new byte[]{3});
         } else {
             int count = Math.min(19, book.length - sent);
@@ -116,6 +131,7 @@ final class BookUpload {
         connection = null;
         channel = null;
         book = null;
+        progress = null;
         if (status != null) {
             Consumer<String> report = status;
             status = null;
