@@ -87,6 +87,19 @@ After a reset, the saved book opens paused at the last checkpoint. Press
 **Play** to continue. The reader checkpoints every 15 seconds during
 playback and on Pause, Reverse, profile changes, and story boundaries.
 An unexpected unplug can lose up to about 15 seconds of position.
+After power-on, an unfinished saved book shows its latest recognized chapter
+and approximate page until you press Play. While reading forward, a heading
+starting with "Chapter" at the beginning of a line triggers a one-second
+chapter reminder. Pause remains available during that reminder.
+
+The bottom-right `~p current/total` indicator uses 250 whitespace-separated
+words per approximate page. It describes the current uploaded part, and is
+independent of an edition's printed or PDF page numbers. Chapter recognition
+depends on headings surviving conversion and indexes up to 128 chapter
+headings per part. Books with other heading styles still show approximate
+pages. These indexes are rebuilt in RAM and do not enlarge the stored
+progress record. Verify chapter reminders, pause during a reminder, reverse
+playback across a chapter, and the saved-place reminder after reset.
 To verify on the board, upload a story, pause on a word, reset the reader,
 and check that the same word and profile return. Reconnect and tap **Play**.
 USB serial at 115200 baud reports measured free and total filesystem bytes.

@@ -8,6 +8,7 @@
 #include "ReaderCompletions.h"
 #include "ReaderStore.h"
 #include "ReaderXp.h"
+#include "ReaderLocation.h"
 
 constexpr char kName[] = "DS3870 Reader";
 constexpr char kService[] = "ac4a9f3c-6c4a-4f33-aaae-b650f17d63a0";
@@ -25,6 +26,10 @@ constexpr uint32_t kCheckpointInterval = 15000;
 Book incoming, pending, reading;
 ReaderStore store;
 ReaderXp xp;
+ReaderLocation location;
+bool locationNotice = false;
+uint32_t locationNoticeUntil = 0;
+size_t announcedChapter = SIZE_MAX;
 ReaderCompletions completions;
 uint16_t shownXp = UINT16_MAX;
 uint32_t lastXpTick = 0;
@@ -290,6 +295,15 @@ CompletionAckCallbacks completionAckCallbacks;
 
 void drawCurrentWord();
 
+void showLocation(bool restored) {
+  char title[25], detail[48];
+  location.chapterTitle(shownStart, title, sizeof(title));
+  snprintf(detail, sizeof(detail), "~Page %u of %u. %s",
+           location.page(shownStart), location.pages(), restored ? "Tap Play to resume" : "New chapter");
+  displayMessage(title, detail);
+  shownXp = UINT16_MAX;
+}
+
 void showStoryBoundary() {
   displayMessage(reversed ? "Start of story" : "Story finished",
                  "Tap Play to read from the beginning");
@@ -310,6 +324,7 @@ void setup() {
   if (store.begin()) {
     ResumePoint saved;
     if (store.load(reading, saved)) {
+      location.build(reading.bytes, reading.size);
       bookAvailable = true;
       shownStart = saved.start;
       cursor = shownEnd = saved.end;
@@ -317,7 +332,7 @@ void setup() {
       finished = saved.finished;
       activeMillis = uint64_t(saved.activeSeconds) * 1000;
       if (finished) showStoryBoundary();
-      else if (shownEnd) drawCurrentWord();
+      else if (shownEnd) showLocation(true);
       else displayMessage("Saved book ready", "Tap Play on your phone");
     }
   } else {
@@ -367,6 +382,7 @@ void drawCurrentWord() {
   displayWord(reading.bytes, reading.size, shownStart, shownEnd,
               reading.red, reading.green, reading.blue, reading.font, reading.textSize,
               reading.contextMode, !playing);
+  displayPage(location.page(shownStart), location.pages());
 }
 
 uint32_t activeSeconds() {
@@ -391,6 +407,7 @@ void applyCommand(const Command &command, uint32_t now) {
         cursor = shownStart = shownEnd = 0;
         activeMillis = 0;
         reversed = finished = false;
+        announcedChapter = SIZE_MAX;
         playing = true;
         nextWordAt = now;
       } else if (!playing) {
@@ -401,6 +418,7 @@ void applyCommand(const Command &command, uint32_t now) {
       break;
     case Action::Pause:
       playing = false;
+      locationNotice = false;
       if (shownEnd && !finished) drawCurrentWord();
       break;
     case Action::Profile:
@@ -434,8 +452,13 @@ void loop() {
   Command batch[8];
   size_t count = 0;
   const uint32_t now = millis();
+  if (locationNotice && static_cast<int32_t>(now - locationNoticeUntil) >= 0) {
+    locationNotice = false;
+    if (shownEnd) drawCurrentWord();
+    lastXpTick = now;
+  }
   xSemaphoreTake(bookMutex, portMAX_DELAY);
-  if (playing && shownEnd && uploadScreen.load() == 0) {
+  if (playing && shownEnd && !locationNotice && uploadScreen.load() == 0) {
     const uint32_t elapsed = now - lastXpTick;
     xp.accrue(elapsed);
     activeMillis += elapsed;
@@ -474,6 +497,9 @@ void loop() {
   if (next.bytes) {
     free(reading.bytes);
     reading = next;
+    location.build(reading.bytes, reading.size);
+    locationNotice = false;
+    announcedChapter = SIZE_MAX;
     cursor = shownStart = shownEnd = 0;
     activeMillis = 0;
     reversed = finished = false;
@@ -491,7 +517,7 @@ void loop() {
     applyCommand(batch[i], now);
     savePosition |= batch[i].action != Action::Play || wasFinished;
   }
-  if (playing && static_cast<int32_t>(now - nextWordAt) >= 0) {
+  if (playing && !locationNotice && static_cast<int32_t>(now - nextWordAt) >= 0) {
     if (reversed) {
       cursor = previousWordStart(shownEnd ? shownStart : reading.size);
     } else {
@@ -513,6 +539,19 @@ void loop() {
       }
       savePosition = true;
     } else {
+      if (!reversed && cursor != announcedChapter && location.chapterStart(cursor)) {
+        announcedChapter = cursor;
+        char title[25], detail[48];
+        location.chapterTitle(cursor, title, sizeof(title));
+        snprintf(detail, sizeof(detail), "New chapter. ~Page %u of %u",
+                 location.page(cursor), location.pages());
+        displayMessage(title, detail);
+        shownXp = UINT16_MAX;
+        locationNotice = true;
+        locationNoticeUntil = nextWordAt = now + 1000;
+        delay(5);
+        return;
+      }
       shownStart = cursor;
       while (cursor < reading.size && !separator(reading.bytes[cursor])) ++cursor;
       shownEnd = cursor;

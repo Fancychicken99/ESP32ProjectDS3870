@@ -109,7 +109,7 @@ void displayBegin() {
   pinMode(RSVP_DISPLAY_BL, OUTPUT);
   digitalWrite(RSVP_DISPLAY_BL, HIGH);
 #endif
-  line = new GFXcanvas16(screen.width(), screen.height() - 34);
+  line = new GFXcanvas16(screen.width(), screen.height() - 50);
   if (line) line->setTextWrap(false);
   screen.setTextWrap(false);
   screen.fillScreen(ST77XX_BLACK);
@@ -136,6 +136,19 @@ void displayXp(uint16_t pending, uint16_t capacity) {
       screen.fillRoundRect(x + 1, 19, segmentWidth - 4, 8, 2, 0x07df);
     }
   }
+#endif
+}
+
+void displayPage(unsigned page, unsigned total) {
+#ifdef RSVP_DISPLAY_CONFIGURED
+  char label[32];
+  snprintf(label, sizeof(label), "~p %u/%u", page, total);
+  const int width = strlen(label) * 6;
+  screen.fillRect(0, screen.height() - 16, screen.width(), 16, ST77XX_BLACK);
+  screen.setTextColor(ST77XX_WHITE);
+  screen.setTextSize(1);
+  screen.setCursor(screen.width() - width - 5, screen.height() - 12);
+  screen.print(label);
 #endif
 }
 
