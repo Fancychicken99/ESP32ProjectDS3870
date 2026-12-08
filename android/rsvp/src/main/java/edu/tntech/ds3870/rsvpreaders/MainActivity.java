@@ -42,6 +42,7 @@ public class MainActivity extends Activity{
  int receivedCompletions, processedCompletions;
  TextView xpStatus, xpTotal;
  Spinner fontPicker, sizePicker;
+ Spinner contextPicker;
  Button applyProfile;
  BluetoothGattCharacteristic control;
  BluetoothGattCharacteristic storage;
@@ -93,6 +94,9 @@ public class MainActivity extends Activity{
  addFocusSwatches(c);
  fontPicker = addProfilePicker(c, "Font", new String[]{"Arimo", "Gelasio", "Tinos", "Open Sans", "Roboto"}, "reader_font", 3);
  sizePicker = addProfilePicker(c, "Text size", new String[]{"Small", "Medium", "Large"}, "reader_size", 1);
+ contextPicker = addProfilePicker(c, "Surrounding text",
+     new String[]{"Beside word", "Off", "Beside word when paused",
+         "Top and bottom lines", "Top and bottom lines when paused"}, "reader_context", 0);
  applyProfile = btn("Apply profile to reader");
  applyProfile.setEnabled(false);
  applyProfile.setOnClickListener(v -> sendReaderCommand(currentProfile().controlPacket(), profileStatus));
@@ -229,7 +233,7 @@ public class MainActivity extends Activity{
 
  ReaderProfile currentProfile() {
   return new ReaderProfile(fontPicker.getSelectedItemPosition(), sizePicker.getSelectedItemPosition(),
-      100 + pace.getProgress() * 25, focusColor);
+      100 + pace.getProgress() * 25, focusColor, contextPicker.getSelectedItemPosition());
  }
  void restore(){focusColor=prefs().getInt("focus",RED);updateSwatches();int w=prefs().getInt("pace",300);pace.setProgress(Math.max(0,Math.min(24,(w-100)/25)));paceLabel.setText((100 + pace.getProgress() * 25) + " words per minute");outfit.setSelection(prefs().getInt("outfit",0));}
 

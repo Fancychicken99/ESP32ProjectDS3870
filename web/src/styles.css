@@ -300,6 +300,9 @@ nav a[aria-current="page"], button[aria-pressed="true"], .you { background: #3c5
 }
 .demo-word > :first-child { text-align: right; }
 .demo-word strong { color: #ff6e70; }
+.context-preview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+.context-preview.context-lines { grid-template-columns: 1fr; }
+.preview-context { color: #abb5a5; font-size: 0.9rem; text-align: center; min-height: 1.5em; overflow-wrap: anywhere; }
 .opening {
   max-width: none;
   min-height: 100svh;

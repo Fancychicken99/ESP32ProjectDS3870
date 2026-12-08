@@ -199,7 +199,8 @@ void displayMessage(const char *title, const char *detail) {
 }
 
 void displayWord(const char *text, size_t length, size_t start, size_t end,
-                 uint8_t red, uint8_t green, uint8_t blue, uint8_t font, uint8_t textSize) {
+                 uint8_t red, uint8_t green, uint8_t blue, uint8_t font, uint8_t textSize,
+                 uint8_t contextMode, bool paused) {
   const auto visibleLength = static_cast<int>(min(end - start, size_t(128)));
   if (!visibleLength) return;
   Serial.printf("%.*s\n", visibleLength, text + start);
@@ -227,8 +228,19 @@ void displayWord(const char *text, size_t length, size_t start, size_t end,
   const TextRun right = readContext(text, length, after, false, width - layout.right - gap - margin, contextFont);
   const int baseline = height / 2 + 7;
 
-  drawContext(left, layout.x - gap - left.width, baseline, contextFont);
-  drawContext(right, layout.right + gap, baseline, contextFont);
+  const bool showContext = contextMode != 1 &&
+      ((contextMode != 2 && contextMode != 4) || paused);
+  if (showContext && contextMode < 3) {
+    drawContext(left, layout.x - gap - left.width, baseline, contextFont);
+    drawContext(right, layout.right + gap, baseline, contextFont);
+  } else if (showContext) {
+    before = start;
+    after = end;
+    const TextRun above = readContext(text, length, before, true, width - 2 * margin, contextFont);
+    const TextRun below = readContext(text, length, after, false, width - 2 * margin, contextFont);
+    drawContext(above, (width - above.width) / 2, 25, contextFont);
+    drawContext(below, (width - below.width) / 2, height - 10, contextFont);
+  }
 
   line->setFont(wordFont);
   line->setTextSize(wordScale);

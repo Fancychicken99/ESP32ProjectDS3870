@@ -79,7 +79,8 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
     const size_t count = value.length();
     uint8_t result = kRejected;
 
-    if ((count == 14 || (count == 16 && packet[14] < 5 && packet[15] < 3)) && packet[0] == 1) {
+    if ((count == 14 || ((count == 16 || count == 17) && packet[14] < 5 &&
+         packet[15] < 3 && (count == 16 || packet[16] < 5))) && packet[0] == 1) {
       clearIncoming();
       const size_t size = readUint32(packet + 1);
       const uint16_t pace = uint16_t(packet[9]) | (uint16_t(packet[10]) << 8);
@@ -91,9 +92,10 @@ class UploadCallbacks : public BLECharacteristicCallbacks {
           incoming.red = packet[11];
           incoming.green = packet[12];
           incoming.blue = packet[13];
-          if (count == 16) {
+          if (count >= 16) {
             incoming.font = packet[14];
             incoming.textSize = packet[15];
+            incoming.contextMode = count == 17 ? packet[16] : 0;
           }
           expectedChecksum = readUint32(packet + 5);
           checksum = kChecksumStart;
@@ -153,6 +155,7 @@ struct Command {
   Action action;
   uint16_t wpm = 0;
   uint8_t font = 0, textSize = 0, red = 0, green = 0, blue = 0;
+  uint8_t contextMode = 0;
 };
 
 void applyCommand(const Command &command, uint32_t now);
@@ -170,15 +173,16 @@ class ControlCallbacks : public BLECharacteristicCallbacks {
     Command command{static_cast<Action>(packet[0])};
     bool valid = value.length() == 1 &&
                  ((packet[0] == 1 || packet[0] == 2) || command.action == Action::Reverse);
-    if (command.action == Action::Profile && value.length() == 8) {
+    if (command.action == Action::Profile && (value.length() == 8 || value.length() == 9)) {
       command.font = packet[1];
       command.textSize = packet[2];
       command.wpm = uint16_t(packet[3]) | (uint16_t(packet[4]) << 8);
       command.red = packet[5];
       command.green = packet[6];
       command.blue = packet[7];
+      command.contextMode = value.length() == 9 ? packet[8] : 0;
       valid = command.font < 5 && command.textSize < 3 &&
-              command.wpm >= 100 && command.wpm <= 700;
+              command.wpm >= 100 && command.wpm <= 700 && command.contextMode < 5;
     }
     xSemaphoreTake(bookMutex, portMAX_DELAY);
     if (valid && bookAvailable && uploadScreen.load() == 0 &&
@@ -361,7 +365,8 @@ void setup() {
 
 void drawCurrentWord() {
   displayWord(reading.bytes, reading.size, shownStart, shownEnd,
-              reading.red, reading.green, reading.blue, reading.font, reading.textSize);
+              reading.red, reading.green, reading.blue, reading.font, reading.textSize,
+              reading.contextMode, !playing);
 }
 
 uint32_t activeSeconds() {
@@ -390,15 +395,18 @@ void applyCommand(const Command &command, uint32_t now) {
         nextWordAt = now;
       } else if (!playing) {
         playing = true;
+        if (shownEnd) drawCurrentWord();
         nextWordAt = shownEnd ? now + 60000u / reading.wpm : now;
       }
       break;
     case Action::Pause:
       playing = false;
+      if (shownEnd && !finished) drawCurrentWord();
       break;
     case Action::Profile:
       reading.font = command.font;
       reading.textSize = command.textSize;
+      reading.contextMode = command.contextMode;
       reading.wpm = command.wpm;
       reading.red = command.red;
       reading.green = command.green;

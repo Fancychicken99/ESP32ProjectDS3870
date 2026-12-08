@@ -16,6 +16,7 @@ struct Book {
   uint8_t blue = 95;
   uint8_t font = 3;
   uint8_t textSize = 1;
+  uint8_t contextMode = 0;
 };
 
 struct ResumePoint {

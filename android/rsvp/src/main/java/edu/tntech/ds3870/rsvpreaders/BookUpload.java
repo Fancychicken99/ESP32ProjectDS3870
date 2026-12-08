@@ -40,6 +40,7 @@ final class BookUpload {
 
     void start(BluetoothGatt gatt, byte[] bytes, ReaderProfile profile,
                boolean includeTypography, Consumer<String> report, IntConsumer progressReport) {
+        // ReaderProfile appends the context mode for nondefault layouts.
         channel = find(gatt);
         if (channel == null || bytes.length == 0 || bytes.length > MAX_BYTES) {
             report.accept("Connect to the RSVP reader and choose a nonempty file up to 128 KiB.");

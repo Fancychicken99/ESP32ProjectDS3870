@@ -268,14 +268,24 @@ Font IDs are 00 Arimo (Arial equivalent), 01 Gelasio (Georgia equivalent),
 Size IDs are 00 small (14 px), 01 medium (20 px), and 02 large (26 px).
 The reader doubles the active-word glyph scale, producing 28, 40, and 52 px
 display sizes. Long words can shrink to fit while preserving the focus position.
-The surrounding context appears only beside the active word in larger dim gray
-text; the extra rows above and below have been removed.
+Surrounding text can be beside the word, off, beside the word only when
+paused, above and below, or above and below only when paused. Choose it
+in the phone's Reading profile or the website's visual profile preview.
+Tap **Apply profile to reader** to change a loaded book. Pausing and
+resuming redraw the same word immediately with the selected context rule.
+The reader saves the setting with the book and keeps its position.
 
 The Java app saves these selections on the phone and sends font and size in
 the 16-byte upload header when it discovers the control characteristic. With
 upload-only firmware, it sends the original 14-byte header, which carries
 pace and focus color. **Apply profile to reader** uses the control
 characteristic to update a book already on the ESP32.
+Nondefault context modes append one byte to the upload header (17 bytes)
+and profile command (9 bytes). Values 0 through 4 follow the choices listed
+above. The firmware still accepts 14/16-byte uploads and 8-byte profile
+commands, which default to beside-word context. Nondefault modes require
+the updated firmware. Context is stored in flag bits 2 through 4 of the
+existing 32-byte resume record, preserving old saved books.
 
 To verify on the display, upload a short story, pause on a word, choose a
 different font, size, pace, and focus color, then tap **Apply profile to

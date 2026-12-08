@@ -149,6 +149,10 @@ const readerFonts = ["Arimo", "Gelasio", "Tinos", "Open Sans", "Roboto"];
 const readerSizes = { Small: "1.5rem", Medium: "2.25rem", Large: "3rem" };
 
 function Landing() {
+  const [contextMode, setContextMode] = useState(() => {
+    const saved = Number(localStorage.getItem("rsvp-reader-context") ?? 0);
+    return Number.isInteger(saved) && saved >= 0 && saved <= 4 ? saved : 0;
+  });
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [pace, setPace] = useState(() => Number(localStorage.getItem("rsvp-reader-pace") ?? 300));
@@ -160,13 +164,16 @@ function Landing() {
   });
   const finished = position === demoWords.length;
   const word = demoWords[position] ?? "Finished";
+  const showContext = !finished && contextMode !== 1 &&
+    ((contextMode !== 2 && contextMode !== 4) || !playing);
 
   useEffect(() => {
     localStorage.setItem("rsvp-reader-pace", String(pace));
     localStorage.setItem("rsvp-reader-font", font);
     localStorage.setItem("rsvp-reader-size", size);
     localStorage.setItem("rsvp-reader-focus", color);
-  }, [pace, font, size, color]);
+    localStorage.setItem("rsvp-reader-context", String(contextMode));
+  }, [pace, font, size, color, contextMode]);
 
   useEffect(() => {
     if (!playing || finished) return;
@@ -194,10 +201,18 @@ function Landing() {
           <div className="demo-body">
             <div className="reader-screen">
               <Sprite rows={lantern} label="Pixel lantern" />
+              <div className={contextMode >= 3 ? "context-preview context-lines" : "context-preview"}>
+              <span className="preview-context" aria-hidden="true" style={{ visibility: showContext ? "visible" : "hidden" }}>
+                {demoWords.slice(Math.max(0, position - 4), position).join(" ")}
+              </span>
               <FocusWord word={word} focusColor={color} style={{
                 fontFamily: `"${font}", ${font === "Gelasio" || font === "Tinos" ? "serif" : "sans-serif"}`,
                 fontSize: `min(${readerSizes[size] ?? readerSizes.Medium}, 9vw)`,
               }} />
+              <span className="preview-context" aria-hidden="true" style={{ visibility: showContext ? "visible" : "hidden" }}>
+                {demoWords.slice(position + 1, position + 5).join(" ")}
+              </span>
+              </div>
             </div>
             <div className="pace-control">
               <label htmlFor="demo-pace">Reading speed</label>
@@ -215,6 +230,12 @@ function Landing() {
             <fieldset className="item">
               <legend>Reading profile</legend>
               <div className="metrics">
+                <label>Surrounding text <select value={contextMode}
+                  onChange={(event) => setContextMode(Number(event.target.value))}>
+                  {["Beside word", "Off", "Beside word when paused", "Top and bottom lines",
+                    "Top and bottom lines when paused"].map((label, index) =>
+                      <option value={index} key={label}>{label}</option>)}
+                </select></label>
                 <label>Font <select value={font} onChange={(event) => setFont(event.target.value)}>
                   {readerFonts.map((name) => <option key={name}>{name}</option>)}
                 </select></label>

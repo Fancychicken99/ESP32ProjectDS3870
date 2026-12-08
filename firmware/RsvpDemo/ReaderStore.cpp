@@ -84,6 +84,8 @@ bool ReaderStore::load(Book &book, ResumePoint &resume) {
   book.blue = record_.blue;
   if (record_.font < 5) book.font = record_.font;
   if (record_.size < 3) book.textSize = record_.size;
+  const uint8_t contextMode = (record_.flags >> 2) & 7;
+  if (contextMode < 5) book.contextMode = contextMode;
   resume.reversed = bool(record_.flags & 1);
   resume.activeSeconds = uint32_t(record_.activeSeconds[0])
       | (uint32_t(record_.activeSeconds[1]) << 8) | (uint32_t(record_.activeSeconds[2]) << 16);
@@ -142,6 +144,7 @@ bool ReaderStore::save(const Record &record) {
 }
 
 void ReaderStore::setProfile(Record &record, const Book &book) {
+  record.flags = (record.flags & 3) | (book.contextMode << 2);
   record.wpm = book.wpm;
   record.font = book.font;
   record.size = book.textSize;
