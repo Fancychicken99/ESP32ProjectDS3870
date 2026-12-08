@@ -44,6 +44,15 @@ const minuteFormat = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
 });
 
+function Brand() {
+  return (
+    <h1><a className="site-brand" href="#" aria-label="EyeQueue home">
+      <img src="/eyequeue-logo.png" alt="" width="64" height="64" />
+      <span>EyeQueue<small>RSVP Reader</small></span>
+    </a></h1>
+  );
+}
+
 type ReadingTotals = {
   sessions: number;
   finishedBooks: number;
@@ -70,7 +79,7 @@ function Dashboard({ route, signedIn }: { route: string; signedIn: boolean }) {
   return (
     <main>
       <header className="masthead">
-        <h1>RSVP Reader</h1>
+        <Brand />
         <nav aria-label="Dashboard sections">
           <a href="#">Home</a>
           <a href="#dashboard" aria-current={overview ? "page" : undefined}>Overview</a>
@@ -134,7 +143,8 @@ function Opening({ onFinish }: { onFinish: () => void }) {
   return (
     <main className={position >= 4 ? "opening opening-retro" : "opening"}>
       <section className="opening-panel" aria-labelledby="opening-title">
-        <h1 id="opening-title">RSVP E-Reader</h1>
+        <img className="opening-logo" src="/eyequeue-logo.png" alt="" width="96" height="96" />
+        <h1 id="opening-title">EyeQueue · RSVP Reader</h1>
         <div className="reader-screen">
           <FocusWord word={openingWords[position]} />
         </div>
@@ -184,7 +194,7 @@ function Landing() {
   return (
     <main className="landing-page">
       <header className="masthead">
-        <h1>RSVP Reader</h1>
+        <Brand />
         <nav aria-label="Main navigation">
           <a href="#dashboard">Dashboard</a>
           <a href="#account">Account &amp; sync</a>
@@ -274,7 +284,7 @@ function Account({ signedIn, authError }: { signedIn: boolean; authError: string
   return (
     <main>
       <header className="masthead">
-        <h1>RSVP Reader</h1>
+        <Brand />
         <nav aria-label="Main navigation">
           <a href="#">Home</a>
           <a href="#dashboard">Dashboard</a>

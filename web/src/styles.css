@@ -65,6 +65,23 @@ h3 { font-size: 1.05rem; }
   margin-bottom: 1.15rem;
 }
 nav, .metrics { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.site-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--gold);
+  text-decoration: none;
+  line-height: 1.15;
+}
+.site-brand img { width: 3.5rem; height: 3.5rem; object-fit: contain; flex-shrink: 0; }
+.site-brand small {
+  display: block;
+  margin-top: 0.25rem;
+  color: #f4e5c4;
+  font-size: 0.75rem;
+  font-weight: normal;
+}
+.opening-logo { object-fit: contain; }
 nav a, button {
   padding: 0.35rem 0.65rem;
   border: 1px solid var(--border);

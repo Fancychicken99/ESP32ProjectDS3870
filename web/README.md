@@ -21,6 +21,12 @@ pnpm --dir web build
 
 ## Publish on GCP
 
+The shared branding asset is `public/eyequeue-logo.png`, publicly served at
+`https://eyequeue.duckdns.org/eyequeue-logo.png`. Use that direct HTTPS URL
+for Auth0's logo setting. The site uses the same mark in its mastheads,
+intro, favicon, Apple touch icon, and social preview metadata. Keep this
+asset path stable when deploying future builds.
+
 Deploy the authenticated reading and community API before publishing `web/dist/`.
 Apply the username, friendship, and leaderboard opt-in migrations to the
 target database. For each new table, give the API account only the operations
