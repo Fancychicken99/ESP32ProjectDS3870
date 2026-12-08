@@ -205,6 +205,8 @@ nav a[aria-current="page"], button[aria-pressed="true"], .you { background: #3c5
   background: #ead6a5;
 }
 .companion-room .metrics { align-items: center; }
+.companion-room button { color: #f4e5c4; background: var(--raised); }
+.companion-room button:disabled { color: #c2d1b0; opacity: 1; border-style: dashed; cursor: default; }
 .companion-room select {
   font: inherit;
   color: #243042;
