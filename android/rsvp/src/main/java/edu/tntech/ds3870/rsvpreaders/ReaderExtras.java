@@ -85,16 +85,35 @@ final class ReaderExtras {
     }
 
     void addLibrary(LinearLayout parent) {
+        Button toggle = app.btn("More reading tools ▾");
+        parent.addView(toggle);
+        LinearLayout tools = new LinearLayout(app);
+        tools.setOrientation(LinearLayout.VERTICAL);
+        tools.setVisibility(android.view.View.GONE);
+        parent.addView(tools);
+        toggle.setContentDescription("More reading tools, collapsed");
+        toggle.setOnClickListener(view -> {
+            boolean expand = tools.getVisibility() != android.view.View.VISIBLE;
+            tools.setVisibility(expand ? android.view.View.VISIBLE : android.view.View.GONE);
+            toggle.setText(expand ? "Fewer reading tools ▴" : "More reading tools ▾");
+            toggle.setContentDescription("More reading tools, " + (expand ? "expanded" : "collapsed"));
+        });
+        parent.removeView(app.readBook);
+        tools.addView(app.readBook);
+        nextPart = action(tools, "Send next part", this::sendNextPart);
+        action(tools, "Refresh reader progress", () -> requestInfo(null));
+        action(tools, "Save a bookmark", () -> requestInfo(this::saveBookmark));
+        action(tools, "Bookmarks", this::showBookmarks);
+        action(tools, "Session recap", () -> requestInfo(this::showRecap));
+    }
+
+    void addLibraryStatus(LinearLayout parent) {
         hint = app.txt(parent, "", 13, MainActivity.MUTED, false);
         info = app.txt(parent, "Connect to see your place and time remaining.", 13, MainActivity.MUTED, false);
         cancel = action(parent, "Cancel upload", () -> {
             if (!app.upload.cancel()) app.uploadStatus.setText("The book is already being verified. Wait for the result.");
         });
-        nextPart = action(parent, "Send next part", this::sendNextPart);
-        action(parent, "Refresh reader progress", () -> requestInfo(null));
-        action(parent, "Save a bookmark", () -> requestInfo(this::saveBookmark));
-        action(parent, "Bookmarks", this::showBookmarks);
-        action(parent, "Session recap", () -> requestInfo(this::showRecap));
+        cancel.setVisibility(android.view.View.GONE);
     }
 
     void addProfile(LinearLayout parent) {
@@ -155,6 +174,7 @@ final class ReaderExtras {
         else if (app.controlBusy) hint.setText("Wait for the current reader request to finish.");
         else hint.setText("Ready to upload. The book waits for Play after transfer.");
         cancel.setEnabled(app.upload.busy());
+        cancel.setVisibility(app.upload.busy() ? android.view.View.VISIBLE : android.view.View.GONE);
         nextPart.setEnabled(idle && matches() && status.finished() && findNextPart() != null);
     }
 

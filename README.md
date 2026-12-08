@@ -307,6 +307,12 @@ Tap Play and check that reading continues at the new pace.
 
 ### Presentation reading tools
 
+The Library keeps Choose, Import, and Upload visible. Expand **More reading
+tools** for phone reading, next-part transfer, progress refresh, bookmarks, and
+recaps. Upload messages, progress, connection guidance, and reader estimates
+appear together at the bottom of the section. Cancel upload appears during
+an active transfer. The playback dock remains available while scrolling.
+
 The Android playback dock includes **←** and **→**. Each arrow pauses and
 moves exactly one word, keeping each word spelled normally. The arrows clamp
 at the beginning and end. **Reverse** still changes continuous playback direction.

@@ -81,6 +81,7 @@ public class MainActivity extends Activity{
  c.addView(sendBook);
  sendBook.setEnabled(false);
  sendBook.setOnClickListener(v -> sendSelectedBook());
+ extras.addLibrary(c);
  uploadStatus=txt(c,"Choose a book and connect to the reader.",13,0xff53627a,false);
  uploadStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
  uploadProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -90,7 +91,7 @@ public class MainActivity extends Activity{
  c.addView(uploadProgress, new LinearLayout.LayoutParams(-1, dp(16)));
  uploadPercent = txt(c, "", 14, MUTED, false);
  uploadPercent.setVisibility(android.view.View.GONE);
- extras.addLibrary(c);
+ extras.addLibraryStatus(c);
  updateReaderButtons();
  c=card(p,"03  READING PROFILE");paceLabel=txt(c,"300 words per minute",15,0xff16243a,true);pace=new SeekBar(this);pace.setMax(24);c.addView(pace);pace.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar x,int n,boolean u){int w=100+n*25;paceLabel.setText(w+" words per minute");prefs().edit().putInt("pace",w).apply();}public void onStartTrackingTouch(SeekBar x){}public void onStopTrackingTouch(SeekBar x){}});
  txt(c,"Focus letter color",14,0xff53627a,true);
